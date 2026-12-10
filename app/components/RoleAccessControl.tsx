@@ -1,8 +1,9 @@
 "use client";
 
 import {useEffect} from "react";
+import { loginDisplayCookie, loginPaths, type LoginRole } from "../lib/login-display";
 
-type Role="student7"|"student8"|"teacher"|"methodist"|"admin";
+type Role=LoginRole;
 
 const homeFor=(role:Role)=>role==="student7"?"/student":role==="student8"?"/senior":`/${role}`;
 
@@ -29,11 +30,32 @@ function clearAccountOnLogout(event: MouseEvent) {
   }
 }
 
+function restoreLoginDisplay() {
+  const prefix = loginDisplayCookie + "=";
+  const entry = document.cookie.split("; ").find(item => item.startsWith(prefix));
+  if (!entry) return;
+  let context;
+  try { context = JSON.parse(decodeURIComponent(entry.slice(prefix.length))); } catch { return; }
+  if (!context || !Object.prototype.hasOwnProperty.call(loginPaths, context.role)) return;
+  if (location.pathname !== loginPaths[context.role as Role]) return;
+  if (typeof context.studentId === "string") localStorage.setItem("mars-student-id", context.studentId);
+  else localStorage.removeItem("mars-student-id");
+  localStorage.setItem("mars-active-account", context.role);
+  document.cookie = prefix + "; Path=/; Max-Age=0; SameSite=Strict" + (location.protocol === "https:" ? "; Secure" : "");
+}
+
 export default function RoleAccessControl(){
   useEffect(()=>{
     const guard=()=>{
       if(location.pathname==="/")return;
-      const role=localStorage.getItem("mars-active-account") as Role|null;
+      let role: Role | null;
+      try {
+        restoreLoginDisplay();
+        role = localStorage.getItem("mars-active-account") as Role | null;
+      } catch {
+        location.replace("/?error=storage");
+        return;
+      }
       if(!role){location.replace("/");return}
       if(!allowed(role,location.pathname,location.search))location.replace(homeFor(role));
     };
