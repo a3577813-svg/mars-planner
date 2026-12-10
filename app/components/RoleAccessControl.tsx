@@ -21,28 +21,17 @@ function allowed(role:Role,path:string,search:string){
   return false;
 }
 
-function addMethodistButton(){
-  if(location.pathname!=="/")return;
-  const switcher=document.querySelector<HTMLElement>(".roleSwitch");
-  if(!switcher||switcher.querySelector('[data-methodist-login="1"]'))return;
-  const button=document.createElement("button");
-  button.type="button";
-  button.dataset.methodistLogin="1";
-  button.textContent="Методист";
-  button.onclick=()=>{
-    const form=switcher.parentElement?.querySelector("form");
-    const login=form?.querySelector<HTMLInputElement>('input:not([type="password"])');
-    if(login){login.value="methodist";login.dispatchEvent(new Event("input",{bubbles:true}))}
-    switcher.querySelectorAll("button").forEach(item=>item.classList.remove("selected"));
-    button.classList.add("selected");
-  };
-  switcher.appendChild(button);
+function clearAccountOnLogout(event: MouseEvent) {
+  const link = event.target instanceof Element ? event.target.closest('a[href="/"]') : null;
+  if (link?.textContent?.trim().toLowerCase().includes("выйти")) {
+    localStorage.removeItem("mars-active-account");
+    localStorage.removeItem("mars-student-id");
+  }
 }
 
 export default function RoleAccessControl(){
   useEffect(()=>{
     const guard=()=>{
-      addMethodistButton();
       if(location.pathname==="/")return;
       const role=localStorage.getItem("mars-active-account") as Role|null;
       if(!role){location.replace("/");return}
@@ -50,13 +39,8 @@ export default function RoleAccessControl(){
     };
 
     guard();
-    const observer=new MutationObserver(addMethodistButton);
-    observer.observe(document.body,{childList:true,subtree:true});
-    window.addEventListener("pageshow",addMethodistButton);
-    return()=>{
-      observer.disconnect();
-      window.removeEventListener("pageshow",addMethodistButton);
-    };
+    document.addEventListener("click", clearAccountOnLogout, true);
+    return () => document.removeEventListener("click", clearAccountOnLogout, true);
   },[]);
   return null;
 }

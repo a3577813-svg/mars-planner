@@ -20,7 +20,6 @@ import TutorSpreadReview from "./components/TutorSpreadReview";
 import AdminCalendarLinkEnhancer from "./components/AdminCalendarLinkEnhancer";
 import AdminSpreadLinkEnhancer from "./components/AdminSpreadLinkEnhancer";
 import AdminSpreadTextEditor from "./components/AdminSpreadTextEditor";
-import LoginRedirect from "./components/LoginRedirect";
 import RoleAccessControl from "./components/RoleAccessControl";
 import PlannerServerSync from "./components/PlannerServerSync";
 import TeacherReadOnlyGuard from "./components/TeacherReadOnlyGuard";
@@ -35,7 +34,6 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html lang="ru">
       <body>
         <SeniorStorageNamespace />
-        <LoginRedirect />
         <RoleAccessControl />
         <PlannerServerSync />
         <TeacherReadOnlyGuard />
