@@ -1,3 +1,5 @@
+import LoginStyles from "./components/LoginStyles";
+
 export default function Home({ searchParams }: { searchParams: { error?: string | string[] } }) {
   const error = searchParams.error === "credentials" ? "Неверный логин или пароль"
     : searchParams.error === "missing" ? "Введите логин и пароль"
@@ -6,10 +8,11 @@ export default function Home({ searchParams }: { searchParams: { error?: string 
     : "";
   return (
     <main className="loginScreen">
+      <LoginStyles />
       <div className="orbit orbitOne" /><div className="orbit orbitTwo" />
       <div className="planet planetOrange" /><div className="planet planetPurple" />
       <section className="loginIntro">
-        <img className="marsLogo" src="/mars-logo.svg" alt="МАРС" />
+        <img className="marsLogo" src="/mars-logo.svg" width={230} height={185} alt="МАРС" />
         <p className="loginEyebrow">ПРОЕКТИРУЕМ БУДУЩЕЕ</p>
         <h1>Живая планёрка МАРС</h1>
         <p className="loginTagline">Твой маршрут. Твои открытия. Твоё будущее.</p>
