@@ -186,7 +186,7 @@ async function digest(){
  // using this instance only, not the aggregate rebuild from the live system.
  step="new PDF";
  const ts=require("typescript");
- require.extensions[".ts"]=(m,f)=>m._compile(ts.transpileModule(fs.readFileSync(f,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,esModuleInterop:true}}).outputText,f);
+ require.extensions[".ts"]=(m,f)=>m._compile(ts.transpileModule(fs.readFileSync(f,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText,f);
  const {generatePlannerPdf}=require("../../app/lib/generate-planner-pdf.ts");
  const {pool:appPool}=require("../../app/lib/db.ts");
  try{
