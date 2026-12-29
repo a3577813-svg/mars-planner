@@ -1,5 +1,9 @@
 import {NextRequest,NextResponse} from "next/server";
 
+// An isolated smoke-test instance must never ask the production server to
+// authenticate its cookies. Set an explicit loopback origin at build/start.
+const internalOrigin=process.env.MARS_INTERNAL_ORIGIN||"http://127.0.0.1:3000";
+
 function plannerRequest(request:NextRequest){
   const path=request.nextUrl.pathname;
 
@@ -38,7 +42,7 @@ export async function middleware(request:NextRequest){
 
   if(path.startsWith("/admin")){
     try{
-      const url=new URL("http://127.0.0.1:3000/api/auth/admin-session");
+      const url=new URL("/api/auth/admin-session",internalOrigin);
       const headers:Record<string,string>={};
       const cookie=request.headers.get("cookie");
       if(cookie)headers.cookie=cookie;
@@ -59,7 +63,7 @@ export async function middleware(request:NextRequest){
 
   if(path.startsWith("/teacher")||path.startsWith("/methodist")){
     try{
-      const url=new URL("http://127.0.0.1:3000/api/auth/staff-session");
+      const url=new URL("/api/auth/staff-session",internalOrigin);
       const headers:Record<string,string>={};
       const cookie=request.headers.get("cookie");
       if(cookie)headers.cookie=cookie;
@@ -93,7 +97,7 @@ export async function middleware(request:NextRequest){
   }
 
   try{
-    const url=new URL("http://127.0.0.1:3000/api/planner/access-check");
+    const url=new URL("/api/planner/access-check",internalOrigin);
     url.searchParams.set("audience",access.audience);
     url.searchParams.set("page",String(access.page));
     url.searchParams.set("mode",access.mode);

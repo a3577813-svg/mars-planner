@@ -19,8 +19,9 @@ function validPage(page:number,audience:Audience){
 
 function validPdfSecret(request:NextRequest){
   try{
-    const expected=fs.readFileSync("/root/mars_pdf_access_secret","utf8").trim();
     const received=request.headers.get("x-mars-pdf-access")||"";
+    if(!received)return false;
+    const expected=fs.readFileSync(process.env.MARS_PDF_SECRET_FILE||"/root/mars_pdf_access_secret","utf8").trim();
     return Boolean(expected)&&received===expected;
   }catch(error){
     console.error("PDF access secret read failed",error);

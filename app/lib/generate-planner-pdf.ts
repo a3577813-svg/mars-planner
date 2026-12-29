@@ -102,8 +102,17 @@ export async function generatePlannerPdf({
       "utf8"
     ).trim();
 
-    await page.setExtraHTTPHeaders({
-      "x-mars-pdf-access":pdfAccessSecret
+    // Never send the PDF bypass secret to a third-party host.
+    await page.setRequestInterception(true);
+    page.on("request",request=>{
+      const url=request.url();
+      if(url.startsWith("data:")||url.startsWith("blob:")){
+        void request.continue().catch(()=>{});
+      }else if(new URL(url).origin===new URL(origin).origin){
+        void request.continue({headers:{...request.headers(),"x-mars-pdf-access":pdfAccessSecret}}).catch(()=>{});
+      }else{
+        void request.abort().catch(()=>{});
+      }
     });
 
     await page.setViewport({
