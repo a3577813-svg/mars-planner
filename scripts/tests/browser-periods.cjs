@@ -115,8 +115,11 @@ async function answer(page,account,senior){
  mark(label+" / enter and save answer");
  await page.waitForSelector(".page textarea");
  await page.click(".page textarea");
- await page.keyboard.press("Control+a");
- await page.type(".page textarea",marker,{delay:5});
+ // Select the text without changing its value, then type via real browser
+ // keyboard events. Puppeteer press() accepts a single key, not Control+a.
+ await page.$eval(".page textarea",el=>{el.focus();el.select()});
+ await page.keyboard.type(marker,{delay:5});
+ await page.waitForFunction(v=>document.querySelector(".page textarea")?.value===v,{},marker);
  await waitDb(async()=> (await query("SELECT value FROM planner_entries WHERE period_id=$1 AND student_id=$2 AND field_key=$3",[next,account.student_id,field]))[0]?.value===marker,"Text entered in browser was not saved");
  mark(label+" / reload saved answer");
  await page.reload({waitUntil:"domcontentloaded"});
