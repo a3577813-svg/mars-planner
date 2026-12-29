@@ -9,8 +9,10 @@ const {Pool}=require("pg");
 const puppeteer=require("puppeteer-core");
 const {PDFDocument}=require("pdf-lib");
 const name=process.env.PGDATABASE,origin=process.env.MARS_PDF_ORIGIN;
+const browserEndpoint=process.env.MARS_TEST_BROWSER_WS;
 if(!/^mars_planner_periods_test_[0-9]{8}_[0-9]{6}$/.test(name||"")||
  process.env.PGHOST!=="/var/run/postgresql"||process.env.PGUSER!=="postgres"||process.env.DATABASE_URL||
+ !/^ws:\/\/127\.0\.0\.1:\d+\/devtools\/browser\/[a-f0-9-]+$/.test(browserEndpoint||"")||
  origin!=="http://127.0.0.1:3107"||!process.env.MARS_SUBMISSIONS_DIR?.startsWith("/var/tmp/mars-browser-check."))
  throw Error("Refusing to run outside an isolated test environment");
 const pool=new Pool({host:"/var/run/postgresql",user:"postgres",database:name,max:2});
@@ -98,6 +100,8 @@ async function digest(){
  assert.equal((await query("SELECT active_period_id FROM planner_period_state"))[0].active_period_id,next);
  assert.ok((await query("SELECT count(*)::int AS n FROM planner_period_students WHERE period_id=$1 AND is_active",[old]))[0].n>=78);
  const prior=await digest();
+ browser=await puppeteer.connect({browserWSEndpoint:browserEndpoint});
+ console.log("BROWSER_CONNECTED: isolated Chromium");
  // These random credentials exist ONLY on the restored copy. No actual
  // student passwords are read, transmitted or printed.
  const middle=(await query("SELECT id,student_id FROM users WHERE is_active AND planner_type='middle' ORDER BY id LIMIT 1"))[0];
@@ -110,7 +114,6 @@ async function digest(){
  await pool.query("UPDATE users SET password_hash=$1 WHERE id IN ($2,$3)",[hash,middle.id,senior.id]);
  await pool.query("UPDATE admins SET password_hash=$1 WHERE id=$2",[hash,admin.id]);
  await pool.query("UPDATE staff_users SET password_hash=$1 WHERE id=$2 OR id=$3",[hash,staff.id,methodist?.id??staff.id]);
- browser=await puppeteer.launch({executablePath:process.env.MARS_CHROMIUM_PATH||"/usr/bin/chromium-browser",headless:true,args:["--no-sandbox","--disable-setuid-sandbox","--disable-dev-shm-usage","--disable-background-networking","--disable-sync","--no-first-run"]});
  step="middle student mobile login";
  let m=await login(middle.student_id,"/student");
  await m.page.waitForFunction(()=>document.body.textContent.includes("II полугодие"));
@@ -150,7 +153,7 @@ async function digest(){
  const {generatePlannerPdf}=require("../../app/lib/generate-planner-pdf.ts");
  const {pool:appPool}=require("../../app/lib/db.ts");
  try{
-  const result=await generatePlannerPdf({studentId:middle.student_id,plannerType:"middle",password,periodId:next});
+  const result=await generatePlannerPdf({studentId:middle.student_id,plannerType:"middle",password,periodId:next,browser});
   assert.ok(result.finalPath.startsWith(path.join(process.env.MARS_SUBMISSIONS_DIR,next)+"/"));
   const doc=await PDFDocument.load(fs.readFileSync(result.finalPath));
   assert.ok(doc.getPageCount()>0);
@@ -159,4 +162,4 @@ async function digest(){
  console.log("BROWSER_OK: generated a second-semester PDF in isolated storage");
  console.log("BROWSER_SMOKE_PASS");
 })().catch(err=>{console.error("BROWSER_SMOKE_FAILED at "+step+": "+err.name+" "+String(err.message||"").split("\n")[0]);process.exitCode=1})
- .finally(async()=>{if(browser)await browser.close();await pool.end()});
+ .finally(async()=>{if(browser)browser.disconnect();await pool.end()});

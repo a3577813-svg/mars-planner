@@ -47,7 +47,13 @@ echo "TEST_BUILD_OK"
 # Never start via PM2 or change the existing nginx configuration.
 runuser -u postgres -- env -i "${envargs[@]}" nice -n 10 "$nodebin" node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3107 >"$work/server.log" 2>&1 &
 server=$!
-cleanup(){ kill "$server" 2>/dev/null || true; wait "$server" 2>/dev/null || true; }
+browser_pid=""
+launch_dir=""
+cleanup(){
+  if [[ -n "$browser_pid" ]]; then kill "$browser_pid" 2>/dev/null || true; wait "$browser_pid" 2>/dev/null || true; fi
+  if [[ -n "$launch_dir" ]]; then rm -f -- "$launch_dir/endpoint" "$launch_dir/endpoint.tmp"; fi
+  kill "$server" 2>/dev/null || true; wait "$server" 2>/dev/null || true
+}
 trap cleanup EXIT
 for i in $(seq 1 45); do
   if curl --noproxy '*' -fsS --max-time 2 "$origin/" >/dev/null 2>&1; then break; fi
@@ -56,5 +62,37 @@ for i in $(seq 1 45); do
 done
 curl --noproxy '*' -fsS --max-time 5 "$origin/" >/dev/null
 echo "ISOLATED_SERVER_OK"
-runuser -u postgres -- env -i "${envargs[@]}" nice -n 10 "$nodebin" scripts/tests/browser-periods.cjs
+# Ubuntu Chromium is a Snap: the postgres system account is not permitted
+# to launch it. Execute ONLY the pinned root-owned launcher and use the same
+# loopback-only browser for the smoke test and its PDF. The database, app,
+# and smoke test remain under postgres, and the launcher has no DB credentials.
+launch_dir="$(mktemp -d /var/tmp/mars-browser-launch.XXXXXXXX)"
+chmod 700 "$launch_dir"
+git -C "$app" show "$commit:scripts/tests/launch-test-chromium.cjs" >"$launch_dir/launch.cjs"
+(
+  cd "$launch_dir"
+  # Retain the root login session variables needed by Snap process tracking.
+  # Do not pass database configuration or test/production PDF credentials.
+  exec env -u DATABASE_URL -u PGHOST -u PGPORT -u PGUSER -u PGPASSWORD -u PGDATABASE -u PGOPTIONS -u MARS_PDF_SECRET_FILE -u MARS_PDF_ORIGIN -u MARS_INTERNAL_ORIGIN HOME=/root PATH=/usr/local/bin:/usr/bin:/bin nice -n 10 "$nodebin" "$launch_dir/launch.cjs" "$launch_dir/endpoint" "$chromium"
+) >"$launch_dir/chromium.log" 2>&1 &
+browser_pid=$!
+for i in $(seq 1 50); do
+  [[ -s "$launch_dir/endpoint" ]] && break
+  kill -0 "$browser_pid" 2>/dev/null || break
+  sleep 1
+done
+if [[ ! -s "$launch_dir/endpoint" ]]; then
+  echo "ISOLATED_CHROMIUM_FAILED (not a production error):"
+  tail -n 20 "$launch_dir/chromium.log"
+  exit 1
+fi
+echo "ISOLATED_CHROMIUM_OK"
+endpoint="$(cat "$launch_dir/endpoint")"
+[[ "$endpoint" =~ ^ws://127\.0\.0\.1:([0-9]+)/devtools/browser/[a-f0-9-]+$ ]] || { echo "Unexpected browser endpoint; stopped"; exit 1; }
+debug_port="${BASH_REMATCH[1]}"
+if ! ss -H -ltn "sport = :$debug_port" | awk -v port="$debug_port" 'NF>=4 { if ($4!="127.0.0.1:"port && $4!="[::1]:"port) bad=1; found=1 } END { exit (!found || bad) }'; then
+  echo "Browser debugging socket is not exclusively loopback; stopped"
+  exit 1
+fi
+runuser -u postgres -- env -i "${envargs[@]}" MARS_TEST_BROWSER_WS="$endpoint" nice -n 10 "$nodebin" scripts/tests/browser-periods.cjs
 echo "TEST COMPLETE: original production service was not restarted or changed."

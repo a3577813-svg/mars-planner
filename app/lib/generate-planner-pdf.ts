@@ -2,7 +2,7 @@ import fs from "fs";
 import path from "path";
 import {execFile} from "child_process";
 import {promisify} from "util";
-import puppeteer from "puppeteer-core";
+import puppeteer,{type Browser} from "puppeteer-core";
 import {PDFDocument} from "pdf-lib";
 import {db} from "./db";
 import {periodJob} from "./period-server";
@@ -50,13 +50,17 @@ export async function generatePlannerPdf({
   studentId,
   plannerType,
   password,
-  sessionToken,periodId
+  sessionToken,periodId,
+  browser:providedBrowser
 }:{
   studentId:string;
   plannerType:PlannerType;
   password?:string;
   sessionToken?:string;
   periodId:string;
+  // Allow the isolated smoke test to use a browser launched by the OS
+  // account permitted to run Chromium. Normal submission owns its browser.
+  browser?:Browser;
 }){
   const accessResult=await periodJob(periodId,()=>db.query(
     `SELECT allowed_pages
@@ -84,7 +88,7 @@ export async function generatePlannerPdf({
   fs.rmSync(tempDir,{recursive:true,force:true});
   fs.mkdirSync(tempDir,{recursive:true});
 
-  const browser=await puppeteer.launch({
+  const browser=providedBrowser??await puppeteer.launch({
     executablePath:process.env.MARS_CHROMIUM_PATH||"/usr/bin/chromium-browser",
     headless:true,
     args:[
@@ -94,8 +98,10 @@ export async function generatePlannerPdf({
     ]
   });
 
+  // Never reuse another test or student session when using a shared browser.
+  const context=providedBrowser?await browser.createBrowserContext():undefined;
   try{
-    const page=await browser.newPage();
+    const page=context?await context.newPage():await browser.newPage();
 
     const pdfAccessSecret=fs.readFileSync(
       process.env.MARS_PDF_SECRET_FILE||"/root/mars_pdf_access_secret",
@@ -200,7 +206,8 @@ export async function generatePlannerPdf({
       });
     }
   }finally{
-    await browser.close();
+    if(context)await context.close();
+    else await browser.close();
   }
 
   const merged=await PDFDocument.create();
