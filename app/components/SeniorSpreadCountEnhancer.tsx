@@ -1,4 +1,5 @@
 "use client";
+import {readPlannerValue,writePlannerValue,plannerKeys} from "../lib/planner-client";
 
 import {useEffect} from "react";
 import {seniorReturnHref} from "../lib/senior-planner-map";
@@ -15,7 +16,7 @@ export default function SeniorSpreadCountEnhancer(){
       if(params.get("senior")!=="1"||!SHARED_PATHS.has(location.pathname))return;
 
       const page=Math.min(28,Math.max(1,Number(params.get("page")||1)));
-      localStorage.setItem("mars-senior-current-page",String(page));
+      writePlannerValue("mars-senior-current-page",String(page));
 
       const brandSub=document.querySelector<HTMLElement>("header .brand span");
       if(brandSub)brandSub.textContent="8–11 уровни";

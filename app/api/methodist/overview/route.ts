@@ -1,3 +1,4 @@
+import {periodRoute} from "../../../lib/period-server";
 import {NextResponse} from "next/server";
 import {db} from "../../../lib/db";
 import {getCurrentStaff} from "../../../lib/staff-session";
@@ -17,7 +18,7 @@ function emptyGroup(plannerType:PlannerType){
   };
 }
 
-export async function GET(){
+async function handleGET(){
   try{
     const staff=await getCurrentStaff();
 
@@ -47,12 +48,12 @@ export async function GET(){
       JOIN users u
         ON u.student_id=ssa.student_id
       LEFT JOIN planner_entries pe
-        ON pe.student_id=u.student_id
+        ON pe.period_id=mars_request_period() AND pe.student_id=u.student_id
        AND pe.planner_type=u.planner_type
       LEFT JOIN planner_attachments pa
-        ON pa.student_id=u.student_id
+        ON pa.period_id=mars_request_period() AND pa.student_id=u.student_id
        AND pa.planner_type=u.planner_type
-      WHERE ssa.staff_id=$1
+      WHERE ssa.period_id=mars_request_period() AND ssa.staff_id=$1
         AND u.is_active=TRUE
       ORDER BY u.student_id ASC
     `,[staff.id]);
@@ -167,3 +168,7 @@ export async function GET(){
     );
   }
 }
+
+export const GET=periodRoute("staff",false,handleGET);
+
+export const dynamic="force-dynamic";

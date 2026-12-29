@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "test:periods": "node scripts/tests/periods.cjs"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
@@ -19,6 +20,7 @@
     "react-dom": "18.3.1"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
     "@types/node": "20.14.12",
     "@types/pdfkit": "^0.17.6",
     "@types/pg": "^8.23.1",

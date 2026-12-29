@@ -1,3 +1,4 @@
+import {periodRoute} from "../../../lib/period-server";
 import fs from "fs";
 import {NextRequest,NextResponse} from "next/server";
 import {db} from "../../../lib/db";
@@ -27,7 +28,7 @@ function validPdfSecret(request:NextRequest){
   }
 }
 
-export async function GET(request:NextRequest){
+async function handleGET(request:NextRequest){
   try{
     const {searchParams}=new URL(request.url);
     const audienceRaw=searchParams.get("audience")||"";
@@ -82,7 +83,7 @@ export async function GET(request:NextRequest){
     const accessResult=await db.query(
       `SELECT allowed_pages
        FROM student_planner_access
-       WHERE student_id=$1
+       WHERE period_id=mars_request_period() AND student_id=$1
        LIMIT 1`,
       [student.student_id]
     );
@@ -106,7 +107,7 @@ export async function GET(request:NextRequest){
       const assignmentResult=await db.query(
         `SELECT visible
          FROM spread_assignments
-         WHERE audience=$1
+         WHERE period_id=mars_request_period() AND audience=$1
            AND page_number=$2
          LIMIT 1`,
         [audience,page]
@@ -133,3 +134,7 @@ export async function GET(request:NextRequest){
     return NextResponse.json({ok:false,error:"server_error"},{status:500});
   }
 }
+
+export const GET=periodRoute("mixed",false,handleGET);
+
+export const dynamic="force-dynamic";

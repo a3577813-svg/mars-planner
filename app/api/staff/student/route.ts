@@ -1,30 +1,31 @@
+import {periodRoute} from "../../../lib/period-server";
 import {NextResponse} from "next/server";
 import {db} from "../../../lib/db";
 import {getCurrentStaff} from "../../../lib/staff-session";
 
-export async function GET(request:Request){
+async function handleGET(request:Request){
  try{
  const staff=await getCurrentStaff();
  if(!staff)return NextResponse.json({ok:false,error:"Не авторизован"},{status:401});
  const studentId=new URL(request.url).searchParams.get("student")?.trim();
  if(!studentId)return NextResponse.json({ok:false,error:"Не указан ID ученика"},{status:400});
  const assignmentResult=await db.query(
-  "SELECT 1 FROM staff_student_assignments WHERE staff_id=$1 AND student_id=$2 LIMIT 1",
+  "SELECT 1 FROM staff_student_assignments WHERE period_id=mars_request_period() AND staff_id=$1 AND student_id=$2 LIMIT 1",
   [staff.id,studentId]
  );
  if(!assignmentResult.rows[0])return NextResponse.json({ok:false,error:"Ученик не назначен этому сотруднику"},{status:403});
  const userResult=await db.query("SELECT student_id,planner_type FROM users WHERE student_id=$1 AND is_active=TRUE LIMIT 1",[studentId]);
  const student=userResult.rows[0];
  if(!student)return NextResponse.json({ok:false,error:"Ученик не найден"},{status:404});
- const entriesResult=await db.query("SELECT field_key,value FROM planner_entries WHERE student_id=$1 AND planner_type=$2",[student.student_id,student.planner_type]);
- const attachmentsResult=await db.query("SELECT attachment_key FROM planner_attachments WHERE student_id=$1 AND planner_type=$2 AND image_data IS NOT NULL",[student.student_id,student.planner_type]);
+ const entriesResult=await db.query("SELECT field_key,value FROM planner_entries WHERE period_id=mars_request_period() AND student_id=$1 AND planner_type=$2",[student.student_id,student.planner_type]);
+ const attachmentsResult=await db.query("SELECT attachment_key FROM planner_attachments WHERE period_id=mars_request_period() AND student_id=$1 AND planner_type=$2 AND image_data IS NOT NULL",[student.student_id,student.planner_type]);
  const commentResult=staff.role==="methodist"
  ?await db.query(
-   "SELECT tc.comment,tc.updated_at,su.login FROM tutor_comments tc LEFT JOIN staff_users su ON su.id=tc.staff_id WHERE tc.student_id=$1 AND su.role='teacher' ORDER BY tc.updated_at DESC",
+   "SELECT tc.comment,tc.updated_at,su.login FROM tutor_comments tc LEFT JOIN staff_users su ON su.id=tc.staff_id WHERE tc.period_id=mars_request_period() AND tc.student_id=$1 AND su.role='teacher' ORDER BY tc.updated_at DESC",
    [student.student_id]
   )
  :await db.query(
-   "SELECT comment,updated_at FROM tutor_comments WHERE student_id=$1 AND staff_id=$2 LIMIT 1",
+   "SELECT comment,updated_at FROM tutor_comments WHERE period_id=mars_request_period() AND student_id=$1 AND staff_id=$2 LIMIT 1",
    [student.student_id,staff.id]
   );
  const total=student.planner_type==="middle"?38:45;
@@ -65,7 +66,7 @@ export async function GET(request:Request){
  }
 }
 
-export async function PUT(request:Request){
+async function handlePUT(request:Request){
 try{
 const staff=await getCurrentStaff();
 if(!staff)return NextResponse.json({ok:false,error:"Не авторизован"},{status:401});
@@ -78,7 +79,7 @@ const comment=String(body.comment||"");
 if(!studentId)return NextResponse.json({ok:false,error:"Не указан ID ученика"},{status:400});
 
 const assignmentResult=await db.query(
-"SELECT 1 FROM staff_student_assignments WHERE staff_id=$1 AND student_id=$2 LIMIT 1",
+"SELECT 1 FROM staff_student_assignments WHERE period_id=mars_request_period() AND staff_id=$1 AND student_id=$2 LIMIT 1",
 [staff.id,studentId]
 );
 
@@ -92,7 +93,7 @@ const userResult=await db.query(
 if(!userResult.rows[0])return NextResponse.json({ok:false,error:"Ученик не найден"},{status:404});
 
 await db.query(
-"INSERT INTO tutor_comments(student_id,staff_id,comment,updated_at) VALUES($1,$2,$3,NOW()) ON CONFLICT(student_id,staff_id) DO UPDATE SET comment=EXCLUDED.comment,updated_at=NOW()",
+"INSERT INTO tutor_comments(student_id,staff_id,comment,updated_at) VALUES($1,$2,$3,NOW()) ON CONFLICT (period_id,student_id,staff_id) DO UPDATE SET comment=EXCLUDED.comment,updated_at=NOW()",
 [studentId,staff.id,comment]
 );
 
@@ -102,3 +103,9 @@ console.error("Staff student comment save error:",error);
 return NextResponse.json({ok:false,error:"Ошибка сервера"},{status:500});
 }
 }
+
+export const GET=periodRoute("staff",false,handleGET);
+
+export const PUT=periodRoute("staff",true,handlePUT);
+
+export const dynamic="force-dynamic";

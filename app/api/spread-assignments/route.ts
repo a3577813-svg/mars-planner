@@ -1,3 +1,4 @@
+import {periodRoute} from "../../lib/period-server";
 import {NextRequest,NextResponse} from "next/server";
 import {db} from "../../lib/db";
 import {getCurrentAdmin} from "../../lib/admin-session";
@@ -6,7 +7,7 @@ function validAudience(value:string){
   return value==="middle"||value==="senior";
 }
 
-export async function GET(request:NextRequest){
+async function handleGET(request:NextRequest){
   const {searchParams}=new URL(request.url);
   const audience=searchParams.get("audience")||"";
 
@@ -20,7 +21,7 @@ export async function GET(request:NextRequest){
   const result=await db.query(
     `SELECT page_number,week,start_date,end_date,visible
      FROM spread_assignments
-     WHERE audience=$1
+     WHERE period_id=mars_request_period() AND audience=$1
      ORDER BY page_number`,
     [audience]
   );
@@ -41,7 +42,7 @@ export async function GET(request:NextRequest){
   });
 }
 
-export async function PUT(request:NextRequest){
+async function handlePUT(request:NextRequest){
   const admin=await getCurrentAdmin();
 
   if(!admin){
@@ -62,15 +63,14 @@ export async function PUT(request:NextRequest){
     );
   }
 
-  const client=await db.connect();
+  const client=db;
 
   try{
-    await client.query("BEGIN");
 
     const previousResult=await client.query(
       `SELECT page_number,visible
        FROM spread_assignments
-       WHERE audience=$1`,
+       WHERE period_id=mars_request_period() AND audience=$1`,
       [audience]
     );
 
@@ -85,7 +85,7 @@ export async function PUT(request:NextRequest){
 
     await client.query(
       `DELETE FROM spread_assignments
-       WHERE audience=$1`,
+       WHERE period_id=mars_request_period() AND audience=$1`,
       [audience]
     );
 
@@ -129,7 +129,7 @@ export async function PUT(request:NextRequest){
          FROM users
          WHERE planner_type=$1
            AND is_active=TRUE
-         ON CONFLICT (student_id)
+         ON CONFLICT (period_id,student_id)
          DO UPDATE SET
            allowed_pages=
              CASE
@@ -141,20 +141,21 @@ export async function PUT(request:NextRequest){
         [audience,page]
       );
     }
-
-    await client.query("COMMIT");
   }catch(error){
-    await client.query("ROLLBACK");
     console.error("spread-assignments PUT failed",error);
 
     return NextResponse.json(
       {ok:false,error:"save_failed"},
       {status:500}
     );
-  }finally{
-    client.release();
   }
 
   return NextResponse.json({ok:true});
 }
 
+
+export const GET=periodRoute("public",false,handleGET);
+
+export const PUT=periodRoute("admin",true,handlePUT);
+
+export const dynamic="force-dynamic";

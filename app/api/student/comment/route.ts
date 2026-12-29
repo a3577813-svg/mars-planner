@@ -1,8 +1,9 @@
+import {periodRoute} from "../../../lib/period-server";
 import {NextResponse} from "next/server";
 import {db} from "../../../lib/db";
 import {getCurrentStudent} from "../../../lib/session";
 
-export async function GET(){
+async function handleGET(){
 try{
 const student=await getCurrentStudent();
 
@@ -14,7 +15,7 @@ if(!student){
 }
 
 const result=await db.query(
-  "SELECT comment FROM tutor_comments WHERE student_id=$1 ORDER BY updated_at DESC LIMIT 1",
+  "SELECT comment FROM tutor_comments WHERE period_id=mars_request_period() AND student_id=$1 ORDER BY updated_at DESC LIMIT 1",
   [student.student_id]
 );
 
@@ -31,3 +32,7 @@ return NextResponse.json(
 );
 }
 }
+
+export const GET=periodRoute("student",false,handleGET);
+
+export const dynamic="force-dynamic";

@@ -1,4 +1,5 @@
 "use client";
+import {readPlannerValue,writePlannerValue,plannerKeys} from "../lib/planner-client";
 
 import {ReactNode,useEffect,useMemo,useState} from "react";
 
@@ -8,18 +9,18 @@ type EditableBlock={index:number;title:string;text:string};
 const selector=[".miniNote",".sourceCard",".quoteCard",".storyCard",".callout",".smartQuote",".bottomQuote",".compactNote"].join(",");
 const labels:Record<BookMode,string>={student:"Ученик",teacher:"Педагог",methodist:"Методист",admin:"Администратор-методист",view:"Только просмотр"};
 
-function currentPage(){if(typeof window==="undefined")return 1;return Number(new URLSearchParams(window.location.search).get("page")||localStorage.getItem("mars-book-current-page")||"1")||1}
+function currentPage(){if(typeof window==="undefined")return 1;return Number(new URLSearchParams(window.location.search).get("page")||readPlannerValue("mars-book-current-page")||"1")||1}
 function storageKey(page:number,index:number,field:"title"|"text"){return `mars-book-callout-p${page}-${index}-${field}`}
 function collectBlocks():EditableBlock[]{if(typeof document==="undefined")return[];return Array.from(document.querySelectorAll<HTMLElement>(selector)).map((node,index)=>{const titleNode=node.querySelector<HTMLElement>("b,strong,h3,h4");const textNode=node.querySelector<HTMLElement>("p")||node;return{index,title:titleNode?.innerText.trim()||"",text:textNode.innerText.trim()}})}
-function applyOverrides(){const page=currentPage();const nodes=Array.from(document.querySelectorAll<HTMLElement>(selector));nodes.forEach((node,index)=>{node.classList.add("marsCompactCallout");const titleNode=node.querySelector<HTMLElement>("b,strong,h3,h4");const textNode=node.querySelector<HTMLElement>("p")||node;const title=localStorage.getItem(storageKey(page,index,"title"));const text=localStorage.getItem(storageKey(page,index,"text"));if(title!==null&&titleNode)titleNode.innerText=title;if(text!==null)textNode.innerText=text})}
+function applyOverrides(){const page=currentPage();const nodes=Array.from(document.querySelectorAll<HTMLElement>(selector));nodes.forEach((node,index)=>{node.classList.add("marsCompactCallout");const titleNode=node.querySelector<HTMLElement>("b,strong,h3,h4");const textNode=node.querySelector<HTMLElement>("p")||node;const title=readPlannerValue(storageKey(page,index,"title"));const text=readPlannerValue(storageKey(page,index,"text"));if(title!==null&&titleNode)titleNode.innerText=title;if(text!==null)textNode.innerText=text})}
 
 export default function BookLayout({children}:{children:ReactNode}){
  const[mode,setMode]=useState<BookMode>("student"),[preview,setPreview]=useState(false),[open,setOpen]=useState(false),[page,setPage]=useState(1),[blocks,setBlocks]=useState<EditableBlock[]>([]),[teacherComment,setTeacherComment]=useState("");
  useEffect(()=>{const params=new URLSearchParams(window.location.search);const raw=params.get("mode") as BookMode|null;const next:BookMode=raw&&["student","teacher","methodist","admin","view"].includes(raw)?raw:(params.get("admin")==="1"?"admin":"student");setMode(next);const refresh=()=>{setPage(currentPage());applyOverrides();setBlocks(collectBlocks())};refresh();const observer=new MutationObserver(()=>requestAnimationFrame(refresh));observer.observe(document.body,{childList:true,subtree:true});const timer=window.setInterval(refresh,700);window.addEventListener("popstate",refresh);return()=>{observer.disconnect();window.clearInterval(timer);window.removeEventListener("popstate",refresh)}},[]);
  const effectiveMode:BookMode=preview?"view":mode;const editable=useMemo(()=>blocks,[blocks]);
- useEffect(()=>{document.documentElement.dataset.bookMode=effectiveMode;const saved=localStorage.getItem(`mars-teacher-comment-p${page}`)||"";setTeacherComment(saved);return()=>{delete document.documentElement.dataset.bookMode}},[effectiveMode,page]);
- function save(index:number,field:"title"|"text",value:string){localStorage.setItem(storageKey(page,index,field),value);setBlocks(list=>list.map(item=>item.index===index?{...item,[field]:value}:item));requestAnimationFrame(applyOverrides)}
- function saveTeacherComment(){localStorage.setItem(`mars-teacher-comment-p${page}`,teacherComment)}
+ useEffect(()=>{document.documentElement.dataset.bookMode=effectiveMode;const saved=readPlannerValue(`mars-teacher-comment-p${page}`)||"";setTeacherComment(saved);return()=>{delete document.documentElement.dataset.bookMode}},[effectiveMode,page]);
+ function save(index:number,field:"title"|"text",value:string){writePlannerValue(storageKey(page,index,field),value);setBlocks(list=>list.map(item=>item.index===index?{...item,[field]:value}:item));requestAnimationFrame(applyOverrides)}
+ function saveTeacherComment(){writePlannerValue(`mars-teacher-comment-p${page}`,teacherComment)}
  return <>
   <div className={`roleModeBar role-${effectiveMode}`}><strong>{labels[effectiveMode]}</strong>{effectiveMode==="teacher"&&<span>Ответы ученика доступны только для чтения. Педагог работает с комментариями.</span>}{effectiveMode==="admin"&&<span>Управление содержанием, назначениями и сроками.</span>}{effectiveMode==="view"&&<span>Режим чтения без возможности внесения изменений.</span>}{(mode==="teacher"||mode==="admin")&&<button onClick={()=>setPreview(x=>!x)}>{preview?"Вернуться в рабочий режим":"Посмотреть глазами ученика"}</button>}</div>
   <div className={effectiveMode==="student"?"bookEditable":"bookReadOnly"}>{children}</div>

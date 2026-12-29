@@ -1,20 +1,25 @@
+import {periodRoute} from "../../../lib/period-server";
 
 import {NextResponse} from "next/server";
 import {db} from "../../../lib/db";
+import {getCurrentStaff} from "../../../lib/staff-session";
 import {getCurrentStudent} from "../../../lib/session";
 
-export async function GET(request:Request){
+async function handleGET(request:Request){
   try{
-    const student=await getCurrentStudent();
-
-    if(!student){
-      return NextResponse.json(
-        {ok:false,error:"Необходима авторизация"},
-        {status:401}
-      );
-    }
-
     const {searchParams}=new URL(request.url);
+    const target=searchParams.get("student")?.trim();
+    let student;
+    if(target){
+      const staff=await getCurrentStaff();
+      if(!staff||!["teacher","methodist"].includes(staff.role))return NextResponse.json({ok:false,error:"Недостаточно прав"},{status:403});
+      const result=await db.query(
+        "SELECT u.student_id,u.planner_type FROM users u JOIN staff_student_assignments a ON a.student_id=u.student_id AND a.period_id=mars_request_period() WHERE a.staff_id=$1 AND u.student_id=$2 AND u.is_active",
+        [staff.id,target]
+      );
+      student=result.rows[0];
+    }else student=await getCurrentStudent();
+    if(!student)return NextResponse.json({ok:false,error:"Нет доступа"},{status:403});
     const attachmentKey=searchParams.get("key")?.trim();
 
     if(!attachmentKey){
@@ -27,7 +32,7 @@ export async function GET(request:Request){
     const result=await db.query(
       `SELECT attachment_key,image_data,caption,updated_at
        FROM planner_attachments
-       WHERE student_id=$1
+       WHERE period_id=mars_request_period() AND student_id=$1
          AND planner_type=$2
          AND attachment_key=$3
        LIMIT 1`,
@@ -47,7 +52,7 @@ export async function GET(request:Request){
   }
 }
 
-export async function PUT(request:Request){
+async function handlePUT(request:Request){
   try{
     const student=await getCurrentStudent();
 
@@ -94,7 +99,7 @@ export async function PUT(request:Request){
       `INSERT INTO planner_attachments
        (student_id,planner_type,attachment_key,image_data,caption,updated_at)
        VALUES ($1,$2,$3,$4,$5,NOW())
-       ON CONFLICT (student_id,planner_type,attachment_key)
+       ON CONFLICT (period_id,student_id,planner_type,attachment_key)
        DO UPDATE SET
          image_data=EXCLUDED.image_data,
          caption=EXCLUDED.caption,
@@ -117,3 +122,9 @@ export async function PUT(request:Request){
     );
   }
 }
+
+export const GET=periodRoute("mixed",false,handleGET);
+
+export const PUT=periodRoute("student",true,handlePUT);
+
+export const dynamic="force-dynamic";

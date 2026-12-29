@@ -1,9 +1,10 @@
+import {periodRoute} from "../../../lib/period-server";
 import {NextResponse} from "next/server";
 import bcrypt from "bcryptjs";
 import {db} from "../../../lib/db";
 import {getCurrentAdmin} from "../../../lib/admin-session";
 
-export async function GET(){
+async function handleGET(){
   try{
     const admin=await getCurrentAdmin();
 
@@ -24,7 +25,7 @@ export async function GET(){
         COUNT(ssa.student_id)::int AS students_count
       FROM staff_users su
       LEFT JOIN staff_student_assignments ssa
-        ON ssa.staff_id=su.id
+        ON ssa.period_id=mars_request_period() AND ssa.staff_id=su.id
       GROUP BY
         su.id,
         su.login,
@@ -49,7 +50,7 @@ export async function GET(){
   }
 }
 
-export async function POST(request:Request){
+async function handlePOST(request:Request){
   try{
     const admin=await getCurrentAdmin();
 
@@ -129,7 +130,7 @@ export async function POST(request:Request){
   }
 }
 
-export async function PATCH(request:Request){
+async function handlePATCH(request:Request){
   try{
     const admin=await getCurrentAdmin();
 
@@ -178,3 +179,11 @@ export async function PATCH(request:Request){
     );
   }
 }
+
+export const GET=periodRoute("admin",false,handleGET);
+
+export const POST=periodRoute("admin",true,handlePOST);
+
+export const PATCH=periodRoute("admin",true,handlePATCH);
+
+export const dynamic="force-dynamic";

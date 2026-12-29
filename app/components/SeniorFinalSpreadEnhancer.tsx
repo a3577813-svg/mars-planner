@@ -1,4 +1,5 @@
 "use client";
+import {readPlannerValue,writePlannerValue,plannerKeys} from "../lib/planner-client";
 
 import {useEffect} from "react";
 import {seniorReturnHref} from "../lib/senior-planner-map";
@@ -11,7 +12,7 @@ export default function SeniorFinalSpreadEnhancer(){
 
       const raw=Number(params.get("page")||37);
       const seniorPage=raw===38?45:44;
-      localStorage.setItem("mars-senior-current-page",String(seniorPage));
+      writePlannerValue("mars-senior-current-page",String(seniorPage));
 
       const brandSub=document.querySelector<HTMLElement>("header .brand span");
       if(brandSub)brandSub.textContent="8–11 уровни";
@@ -58,7 +59,7 @@ export default function SeniorFinalSpreadEnhancer(){
       const target=(event.target as HTMLElement|null)?.closest<HTMLButtonElement>('button[data-senior-final-next="1"]');
       if(!target)return;
       event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();
-      localStorage.setItem("mars-senior-current-page","45");
+      writePlannerValue("mars-senior-current-page","45");
       const nextParams=new URLSearchParams(location.search);
       nextParams.set("page","38");
       nextParams.set("senior","1");

@@ -1,10 +1,11 @@
 "use client";
+import {usePlannerField,readPlannerValue,writePlannerValue} from "../lib/planner-client";
 
 import {useEffect,useState} from "react";
 import {usePlannerPageAccess} from "../lib/use-planner-page-access";
 
 type FieldProps={id:string;label:string;rows?:number};
-function useStored(id:string){const[v,setV]=useState("");useEffect(()=>{const load=()=>setV(localStorage.getItem(`mars-book-${id}`)||"");load();window.addEventListener("mars-server-data-loaded",load);const t=setTimeout(load,500);return()=>{clearTimeout(t);window.removeEventListener("mars-server-data-loaded",load)}},[id]);useEffect(()=>{const t=setTimeout(()=>localStorage.getItem(`mars-book-${id}`)!==v&&localStorage.setItem(`mars-book-${id}`,v),180);return()=>clearTimeout(t)},[id,v]);return[v,setV] as const}
+function useStored(id:string){return usePlannerField(`mars-book-${id}`)}
 function Field({id,label,rows=3}:FieldProps){const[v,setV]=useStored(id);return <label className="field"><b>{label}</b><textarea rows={rows} value={v} onChange={e=>setV(e.target.value)}/></label>}
 function Note({kind="tip",title,text}:{kind?:string;title?:string;text:string}){return <aside className={`compactNote ${kind}`}>{title&&<b>{title}</b>}<p>{text}</p></aside>}
 function Pages({n,left,right}:{n:number;left:React.ReactNode;right:React.ReactNode}){return <><article className="page left"><div className="num">{String(n).padStart(2,"0")}</div>{left}</article><article className="page right">{right}</article></>}
@@ -17,7 +18,7 @@ function Spread32(){return <Pages n={32} left={<><p className="eyebrow">ШТАБ
 function Spread33(){return <Pages n={33} left={<><p className="eyebrow">ШТАБ КВАРТИРА. ПЛАНИРОВАНИЕ РЕАЛИЗАЦИИ</p><h1>Блок рисков и барьеров</h1><p>Что может пойти не так? Продумай заранее, как действовать.</p><section className="example"><h2>Пример</h2><p><b>Нехватка времени у членов команды из-за учёбы.</b> Вероятность: высокая. Последствия: срыв сроков по дорожной карте. План «Б»: делегировать задачи, использовать трекер задач.</p><p><b>Партнёр не выполняет договорённости.</b> Вероятность: средняя. Последствия: потеря ресурса, сдвиг планов. План «Б»: иметь запасной вариант партнёра, регулярно напоминать о себе.</p><p><b>Низкий интерес целевой аудитории.</b> Вероятность: средняя. Последствия: проект не будет развиваться. План «Б»: провести опрос, понять причину и изменить подход к продвижению.</p></section><Note kind="motivation" title="💡" text="Самый ценный ресурс — это время и энергия команды. Распределяй задачи так, чтобы никто не выгорел."/></>} right={<><h1>Составьте свою таблицу рисков</h1><EditableTable id="p33-risks" headers={["Потенциальный риск / барьер","Вероятность (высокая / средняя / низкая)","Последствия","План «Б» (как снизить риск?)"]} rows={5}/><Field id="p33-notes" label="Заметки" rows={8}/></>}/>}
 
 const spreads=[Spread31,Spread32,Spread33];
-export default function BookNext7(){const[page,setPage]=useState(31);useEffect(()=>{const raw=Number(new URLSearchParams(location.search).get("page")||31);setPage(Math.min(33,Math.max(31,raw)))},[]);useEffect(()=>{const p=new URLSearchParams(location.search);p.set("page",String(page));history.replaceState(null,"",`${location.pathname}?${p.toString()}`);localStorage.setItem("mars-book-current-page",String(page));window.scrollTo({top:0,behavior:"smooth"})},[page]);const {accessChecked,hasPageAccess}=usePlannerPageAccess(
+export default function BookNext7(){const[page,setPage]=useState(31);useEffect(()=>{const raw=Number(new URLSearchParams(location.search).get("page")||31);setPage(Math.min(33,Math.max(31,raw)))},[]);useEffect(()=>{const p=new URLSearchParams(location.search);p.set("page",String(page));history.replaceState(null,"",`${location.pathname}?${p.toString()}`);writePlannerValue("mars-book-current-page",String(page));window.scrollTo({top:0,behavior:"smooth"})},[page]);const {accessChecked,hasPageAccess}=usePlannerPageAccess(
   page,
   typeof window!=="undefined"&&new URLSearchParams(window.location.search).get("senior")==="1"?"senior":"middle",
   typeof window==="undefined"||!["admin-edit","teacher","methodist"].includes(new URLSearchParams(window.location.search).get("mode")||"")

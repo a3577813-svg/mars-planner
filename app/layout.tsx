@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import "./globals.css";
-import SeniorStorageNamespace from "./components/SeniorStorageNamespace";
+import PeriodRuntime from "./components/PeriodRuntime";
+import {cookies} from "next/headers";
+import {documentContext} from "./lib/period-server";
 import CustomCheckboxFields from "./components/CustomCheckboxFields";
 import PlannerAttachmentEnhancer from "./components/PlannerAttachmentEnhancer";
 import SeniorFinalSpreadEnhancer from "./components/SeniorFinalSpreadEnhancer";
@@ -28,11 +30,15 @@ export const metadata: Metadata = {
   description: "Цифровая планёрка ученика МАРС"
 };
 
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  // The login form still renders without a database session or client JS.
+  const jar=cookies();
+  const context=jar.has("mars_session")||jar.has("mars_staff_session")||jar.has("mars_admin_session")
+    ? await documentContext().catch(()=>null):null;
   return (
     <html lang="ru">
       <body>
-        <SeniorStorageNamespace />
+        <PeriodRuntime context={context}>
         <RoleAccessControl />
         <PlannerServerSync />
         <TeacherReadOnlyGuard />
@@ -55,6 +61,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <AdminSpreadLinkEnhancer />
         <AdminSpreadTextEditor />
         {children}
+        </PeriodRuntime>
       </body>
     </html>
   );

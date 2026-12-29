@@ -1,8 +1,9 @@
+import {periodRoute} from "../../../lib/period-server";
 import {NextResponse} from "next/server";
 import {db} from "../../../lib/db";
 import {getCurrentAdmin} from "../../../lib/admin-session";
 
-export async function GET(request:Request){
+async function handleGET(request:Request){
   try{
     const admin=await getCurrentAdmin();
 
@@ -46,7 +47,7 @@ export async function GET(request:Request){
          EXISTS(
            SELECT 1
            FROM staff_student_assignments ssa
-           WHERE ssa.staff_id=su.id
+           WHERE ssa.period_id=mars_request_period() AND ssa.staff_id=su.id
              AND ssa.student_id=$1
          ) AS assigned
        FROM staff_users su
@@ -68,7 +69,7 @@ export async function GET(request:Request){
   }
 }
 
-export async function PUT(request:Request){
+async function handlePUT(request:Request){
   try{
     const admin=await getCurrentAdmin();
 
@@ -107,13 +108,12 @@ export async function PUT(request:Request){
       );
     }
 
-    const client=await db.connect();
+    const client=db;
 
     try{
-      await client.query("BEGIN");
 
       await client.query(
-        "DELETE FROM staff_student_assignments WHERE student_id=$1",
+        "DELETE FROM staff_student_assignments WHERE period_id=mars_request_period() AND student_id=$1",
         [studentId]
       );
 
@@ -127,13 +127,8 @@ export async function PUT(request:Request){
           [staffId,studentId]
         );
       }
-
-      await client.query("COMMIT");
     }catch(error){
-      await client.query("ROLLBACK");
       throw error;
-    }finally{
-      client.release();
     }
 
     return NextResponse.json({
@@ -149,3 +144,9 @@ export async function PUT(request:Request){
     );
   }
 }
+
+export const GET=periodRoute("admin",false,handleGET);
+
+export const PUT=periodRoute("admin",true,handlePUT);
+
+export const dynamic="force-dynamic";

@@ -73,6 +73,9 @@ export async function POST(request: Request) {
   }
 
   const response = redirectTo(loginPaths[role]);
+  for (const name of ["mars_session","mars_staff_session","mars_admin_session"]) {
+    if (!auth.cookies.get(name)) response.cookies.set(name,"",{path:"/",maxAge:0,httpOnly:true,sameSite:"lax",secure:process.env.NODE_ENV==="production"});
+  }
   for (const cookie of auth.cookies.getAll()) response.cookies.set(cookie);
   response.cookies.set(loginDisplayCookie, JSON.stringify({ role, studentId }), {
     path: "/", sameSite: "strict", secure: process.env.NODE_ENV === "production",

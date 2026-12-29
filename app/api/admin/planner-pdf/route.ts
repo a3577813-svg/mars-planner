@@ -1,3 +1,5 @@
+import {streamPdf} from "../../../lib/period-pdf";
+import {periodRoute,currentPeriodId} from "../../../lib/period-server";
 import fs from "fs";
 import {NextResponse} from "next/server";
 import {db} from "../../../lib/db";
@@ -5,7 +7,7 @@ import {getCurrentAdmin} from "../../../lib/admin-session";
 
 export const runtime="nodejs";
 
-export async function GET(request:Request){
+async function handleGET(request:Request){
   try{
     const admin=await getCurrentAdmin();
 
@@ -29,7 +31,7 @@ export async function GET(request:Request){
     const result=await db.query(
       `SELECT planner_type,status,pdf_path
        FROM planner_submissions
-       WHERE student_id=$1
+       WHERE period_id=mars_request_period() AND student_id=$1
        LIMIT 1`,
       [studentId]
     );
@@ -59,19 +61,7 @@ export async function GET(request:Request){
       );
     }
 
-    const pdf=fs.readFileSync(filePath);
-
-    const fileName=
-      `${studentId}-${submission.planner_type}-final.pdf`;
-
-    return new NextResponse(pdf,{
-      status:200,
-      headers:{
-        "Content-Type":"application/pdf",
-        "Content-Disposition":`inline; filename="${fileName}"`,
-        "Cache-Control":"no-store"
-      }
-    });
+    return streamPdf(filePath,studentId+"-"+submission.planner_type+"-"+currentPeriodId()+".pdf");
   }catch(error){
     console.error("Admin planner PDF GET error:",error);
 
@@ -81,3 +71,7 @@ export async function GET(request:Request){
     );
   }
 }
+
+export const GET=periodRoute("admin",false,handleGET);
+
+export const dynamic="force-dynamic";

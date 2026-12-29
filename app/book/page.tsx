@@ -1,4 +1,5 @@
 "use client";
+import {usePlannerField,readPlannerValue,writePlannerValue} from "../lib/planner-client";
 
 import {useEffect,useState} from "react";
 import {usePlannerPageAccess} from "../lib/use-planner-page-access";
@@ -6,7 +7,7 @@ import {seniorPageHrefWithParams,seniorReturnHref} from "../lib/senior-planner-m
 
 type FieldProps={id:string;label:string;rows?:number};
 function mode(){if(typeof window==="undefined")return"student";return new URLSearchParams(window.location.search).get("mode")||"student"}
-function useStored(id:string){const[v,setV]=useState("");useEffect(()=>{const load=()=>setV(localStorage.getItem(`mars-book-${id}`)||"");load();window.addEventListener("mars-server-data-loaded",load);const t=setTimeout(load,500);return()=>{clearTimeout(t);window.removeEventListener("mars-server-data-loaded",load)}},[id]);useEffect(()=>{if(mode()!=="student")return;const t=setTimeout(()=>localStorage.getItem(`mars-book-${id}`)!==v&&localStorage.setItem(`mars-book-${id}`,v),180);return()=>clearTimeout(t)},[id,v]);return[v,setV] as const}
+function useStored(id:string){return usePlannerField(`mars-book-${id}`)}
 function Field({id,label,rows=3}:FieldProps){const[v,setV]=useStored(id);return <label className="field"><b>{label}</b><textarea rows={rows} value={v} onChange={e=>setV(e.target.value)}/></label>}
 function Checks({id,items}:{id:string;items:string[]}){const[v,setV]=useStored(id),a=v?v.split("||"):[];return <div className="checks">{items.map(x=><label key={x}><input type="checkbox" checked={a.includes(x)} onChange={()=>setV(a.includes(x)?a.filter(y=>y!==x).join("||"):[...a,x].join("||"))}/><span>{x}</span></label>)}</div>}
 function Choice({id,items}:{id:string;items:string[]}){const[v,setV]=useStored(id);return <div className="choices">{items.map(x=><label key={x} className={v===x?"sel":""}><input type="radio" name={id} checked={v===x} onChange={()=>setV(x)}/><span>{x}</span></label>)}</div>}
@@ -33,7 +34,7 @@ function Spread11(){const stages=["Старт (Сборы, отъезд)","По�
 function Spread12(){return <Pages n={12} left={<><p className="eyebrow">РАЗБОР ПОЛЁТОВ. АБХАЗИЯ</p><h1>Самые яркие открытия</h1><Field id="p12-view" label="Вид, который врезался в память (опиши или нарисуй):" rows={10}/><Field id="p12-sound" label="Звук или запах, который буду помнить годами:" rows={5}/><Field id="p12-self" label="Неожиданное наблюдение за собой:" rows={5}/><Field id="p12-conclusion" label="Главный вывод о себе как об исследователе и путешественнике:" rows={6}/></>} right={<><h1>Связь опытов: как поездка повлияла на мой проект?</h1><Field id="p12-idea" label="Какая идея/мысль пришла ко мне во время поездки, связанная с моим проектом?" rows={7}/><Field id="p12-skill" label="Какой навык (выносливость, терпение, наблюдательность), прокачанный в Абхазии, поможет мне в реализации проекта?" rows={7}/><Note kind="motivation" title="Что делать:" text="Положи свой походный камень на видное место. Он будет напоминать: проект строится шаг за шагом. Ты уже прошёл путь — теперь время шлифовать."/><Field id="p12-notes" label="Заметки" rows={10}/></>}/>}
 
 const spreads=[Spread1,Spread2,Spread3,Spread4,Spread5,Spread6,Spread7,Spread8,Spread9,Spread10,Spread11,Spread12];
-export default function Book(){const[page,setPage]=useState(1);useEffect(()=>{const raw=new URLSearchParams(location.search).get("page")||localStorage.getItem("mars-book-current-page")||"1";setPage(Math.min(12,Math.max(1,Number(raw)||1)))},[]);useEffect(()=>{const p=new URLSearchParams(location.search);p.set("page",String(page));history.replaceState(null,"",`${location.pathname}?${p.toString()}`);localStorage.setItem("mars-book-current-page",String(page));document.querySelector(".frame")?.scrollIntoView({behavior:"smooth",block:"start"})},[page]);const {accessChecked,hasPageAccess}=usePlannerPageAccess(
+export default function Book(){const[page,setPage]=useState(1);useEffect(()=>{const raw=new URLSearchParams(location.search).get("page")||readPlannerValue("mars-book-current-page")||"1";setPage(Math.min(12,Math.max(1,Number(raw)||1)))},[]);useEffect(()=>{const p=new URLSearchParams(location.search);p.set("page",String(page));history.replaceState(null,"",`${location.pathname}?${p.toString()}`);writePlannerValue("mars-book-current-page",String(page));document.querySelector(".frame")?.scrollIntoView({behavior:"smooth",block:"start"})},[page]);const {accessChecked,hasPageAccess}=usePlannerPageAccess(
   page,
   typeof window!=="undefined"&&new URLSearchParams(window.location.search).get("senior")==="1"?"senior":"middle",
   mode()==="student"

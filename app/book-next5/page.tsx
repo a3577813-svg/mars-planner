@@ -1,11 +1,12 @@
 "use client";
+import {usePlannerField,readPlannerValue,writePlannerValue} from "../lib/planner-client";
 
 import {useEffect,useState} from "react";
 import {usePlannerPageAccess} from "../lib/use-planner-page-access";
 import {seniorPageHrefWithParams,seniorReturnHref} from "../lib/senior-planner-map";
 
 type FieldProps={id:string;label:string;rows?:number};
-function useStored(id:string){const[v,setV]=useState("");useEffect(()=>{const load=()=>setV(localStorage.getItem(`mars-book-${id}`)||"");load();window.addEventListener("mars-server-data-loaded",load);const t=setTimeout(load,500);return()=>{clearTimeout(t);window.removeEventListener("mars-server-data-loaded",load)}},[id]);useEffect(()=>{const t=setTimeout(()=>localStorage.getItem(`mars-book-${id}`)!==v&&localStorage.setItem(`mars-book-${id}`,v),180);return()=>clearTimeout(t)},[id,v]);return[v,setV] as const}
+function useStored(id:string){return usePlannerField(`mars-book-${id}`)}
 function Field({id,label,rows=3}:FieldProps){const[v,setV]=useStored(id);return <label className="field"><b>{label}</b><textarea rows={rows} value={v} onChange={e=>setV(e.target.value)}/></label>}
 function Checks({id,items}:{id:string;items:string[]}){const[v,setV]=useStored(id),a=v?v.split("||"):[];return <div className="checks">{items.map(x=><label key={x}><input type="checkbox" checked={a.includes(x)} onChange={()=>setV(a.includes(x)?a.filter(y=>y!==x).join("||"):[...a,x].join("||"))}/><span>{x}</span></label>)}</div>}
 function Choice({id,items}:{id:string;items:string[]}){const[v,setV]=useStored(id);return <div className="choices">{items.map(x=><label key={x} className={v===x?"sel":""}><input type="radio" name={id} checked={v===x} onChange={()=>setV(x)}/><span>{x}</span></label>)}</div>}
@@ -19,7 +20,7 @@ function Spread26(){return <Pages n={26} left={<><p className="eyebrow">«МОЯ
 function Spread27(){return <Pages n={27} left={<><p className="eyebrow">«МОЯ МИНУТА СИЛЫ» — САМОПРЕЗЕНТАЦИЯ КАК ИСТОРИЯ</p><h1>Собери силу и рост в одну историю</h1><p>Это и есть твоя самопрезентация.</p><ol><li>«Я тот(та), кто…»</li><li>«Однажды со мной случилось…»</li><li>«И это показало, что я умею…»</li><li>«Но у меня был и момент, когда…»</li><li>«Тогда я понял(а)…»</li><li>«Поэтому теперь я хочу…»</li></ol><Field id="p27-story" label="👉 Напиши свою историю:" rows={18}/><Field id="p27-map" label="Нарисуй небольшую путевую карту своей истории: где она началась, важные моменты, твоё местоположение сейчас" rows={11}/></>} right={<><h1>Финальное предложение — как точка в конце выступления</h1><h2>Выбери тон:</h2><Choice id="p27-tone" items={["смелый","добрый","уверенный","вдохновляющий","свой тон"]}/><Field id="p27-final" label="👉 Твой финал:" rows={8}/><section className="example"><h2>Примеры</h2><p>«И сегодня я хочу двигаться дальше и пробовать новые задачи.»</p><p>«Поэтому я готов(а) стать частью этой команды.»</p><p>«И я хочу узнать, на что способен(на) ещё.»</p></section><Note kind="motivation" text="✨ Это не шаблон. Это история — короткая, но очень твоя. И она идеально ложится в 1,5 минуты."/><Field id="p27-notes" label="Заметки" rows={10}/></>}/>}
 
 const spreads=[Spread25,Spread26,Spread27];
-export default function BookNext5(){const[page,setPage]=useState(25);useEffect(()=>{const raw=Number(new URLSearchParams(location.search).get("page")||25);setPage(Math.min(27,Math.max(25,raw)))},[]);useEffect(()=>{const p=new URLSearchParams(location.search);p.set("page",String(page));history.replaceState(null,"",`${location.pathname}?${p.toString()}`);localStorage.setItem("mars-book-current-page",String(page));window.scrollTo({top:0,behavior:"smooth"})},[page]);const {accessChecked,hasPageAccess}=usePlannerPageAccess(
+export default function BookNext5(){const[page,setPage]=useState(25);useEffect(()=>{const raw=Number(new URLSearchParams(location.search).get("page")||25);setPage(Math.min(27,Math.max(25,raw)))},[]);useEffect(()=>{const p=new URLSearchParams(location.search);p.set("page",String(page));history.replaceState(null,"",`${location.pathname}?${p.toString()}`);writePlannerValue("mars-book-current-page",String(page));window.scrollTo({top:0,behavior:"smooth"})},[page]);const {accessChecked,hasPageAccess}=usePlannerPageAccess(
   page,
   typeof window!=="undefined"&&new URLSearchParams(window.location.search).get("senior")==="1"?"senior":"middle",
   typeof window==="undefined"||!["admin-edit","teacher","methodist"].includes(new URLSearchParams(window.location.search).get("mode")||"")

@@ -1,4 +1,6 @@
 "use client";
+import {periodFetch} from "../../lib/period-client";
+import {readPlannerValue,writePlannerValue,plannerKeys} from "../../lib/planner-client";
 
 import {useEffect,useMemo,useState} from "react";
 import CabinetShell from "../../components/cabinet/CabinetShell";
@@ -38,11 +40,11 @@ export default function CabinetPreview(){
   let active=true;
 
   Promise.all([
-   fetch("/api/planner",{credentials:"include",cache:"no-store"}).then(r=>r.json()),
-   fetch("/api/student/access",{credentials:"include",cache:"no-store"}).then(r=>r.json()),
-   fetch("/api/spread-assignments?audience=senior",{credentials:"include",cache:"no-store"}).then(r=>r.json()),
-   fetch("/api/student/comment",{credentials:"include",cache:"no-store"}).then(r=>r.json()),
-   fetch("/api/planner/submit",{credentials:"include",cache:"no-store"}).then(r=>r.json()),
+   periodFetch("/api/planner",{credentials:"include",cache:"no-store"}).then(r=>r.json()),
+   periodFetch("/api/student/access",{credentials:"include",cache:"no-store"}).then(r=>r.json()),
+   periodFetch("/api/spread-assignments?audience=senior",{credentials:"include",cache:"no-store"}).then(r=>r.json()),
+   periodFetch("/api/student/comment",{credentials:"include",cache:"no-store"}).then(r=>r.json()),
+   periodFetch("/api/planner/submit",{credentials:"include",cache:"no-store"}).then(r=>r.json()),
   ])
    .then(([planner,access,spread,comment,submit])=>{
     if(!active)return;
@@ -84,7 +86,7 @@ export default function CabinetPreview(){
 
   const timer=window.setInterval(async()=>{
    try{
-    const response=await fetch("/api/planner/submit",{
+    const response=await periodFetch("/api/planner/submit",{
      credentials:"include",
      cache:"no-store"
     });
@@ -149,7 +151,7 @@ export default function CabinetPreview(){
  const submitPlanner=async()=>{
   setSubmitError(""); setSubmitLoading(true);
   try{
-   const response=await fetch("/api/planner/submit",{method:"POST",credentials:"include"});
+   const response=await periodFetch("/api/planner/submit",{method:"POST",credentials:"include"});
    const data=await response.json();
    if(!response.ok||!data.ok)throw new Error(data.error||"Не удалось завершить планёрку");
    setSubmission(data.submission);
@@ -162,10 +164,10 @@ export default function CabinetPreview(){
     <section className="hero">
      <img src="/cabinet-hero-final.png" alt="" className="heroImage"/>
      <div className="heroOverlay"/>
-     <div className="heroCopy">{currentItem?<><span>Сейчас ты на развороте</span><h1>{currentItem.n}. {currentItem.title}</h1><p>Продолжай работу — все изменения сохраняются автоматически.</p><a className="heroButton" href={seniorHref(currentItem)} onClick={()=>localStorage.setItem("mars-senior-current-page",String(currentItem.n))}>Продолжить заполнение <b>→</b></a></>:<><span>Моя планёрка</span><h1>Нет доступных разворотов</h1><p>Когда развороты будут открыты, они появятся здесь.</p></>}</div>    </section>
+     <div className="heroCopy">{currentItem?<><span>Сейчас ты на развороте</span><h1>{currentItem.n}. {currentItem.title}</h1><p>Продолжай работу — все изменения сохраняются автоматически.</p><a className="heroButton" href={seniorHref(currentItem)} onClick={()=>writePlannerValue("mars-senior-current-page",String(currentItem.n))}>Продолжить заполнение <b>→</b></a></>:<><span>Моя планёрка</span><h1>Нет доступных разворотов</h1><p>Когда развороты будут открыты, они появятся здесь.</p></>}</div>    </section>
     <section className="cabinetCard progressCard"><h2>Твой прогресс</h2><div className="progressRing" style={{background:`conic-gradient(#6532c9 0 ${progressPercent}%,#e8e8f4 ${progressPercent}% 100%)`}}><div><strong>{progressPercent}%</strong><small>заполнено</small></div></div><div className="legend"><div><i className="green"/>Завершено <b>{doneCount}</b></div><div><i className="purple"/>В работе <b>{progressCount}</b></div><div><i className="gray"/>Впереди <b>{emptyCount}</b></div></div><div className="total">Всего разворотов <b>{visibleItems.length}</b></div></section>   </div>
 
-   <section id="planner" className="cabinetCard plannerCard"><div className="sectionHead"><h2><span>▣</span> Моя планёрка</h2><a href="/senior">Открыть всю планёрку →</a></div><div className="plannerStrip">{plannerPreviewItems.map(item=>{const status=pageStatuses[item.n];const future=isFutureAssignment(assignments.find(value=>value.page===item.n));return <a key={item.n} href={seniorHref(item)} onClick={()=>localStorage.setItem("mars-senior-current-page",String(item.n))} className={`plannerTile ${status==="done"?"done":currentItem&&item.n===currentItem.n?"active":""}`} style={{textDecoration:"none"}}><b>{item.n}</b><strong>{item.title}</strong><small>{status==="done"?"✓ Завершено":status==="progress"?"● В работе":future?"◷ Откроется позже":"○ Впереди"}</small></a>})}</div></section>
+   <section id="planner" className="cabinetCard plannerCard"><div className="sectionHead"><h2><span>▣</span> Моя планёрка</h2><a href="/senior">Открыть всю планёрку →</a></div><div className="plannerStrip">{plannerPreviewItems.map(item=>{const status=pageStatuses[item.n];const future=isFutureAssignment(assignments.find(value=>value.page===item.n));return <a key={item.n} href={seniorHref(item)} onClick={()=>writePlannerValue("mars-senior-current-page",String(item.n))} className={`plannerTile ${status==="done"?"done":currentItem&&item.n===currentItem.n?"active":""}`} style={{textDecoration:"none"}}><b>{item.n}</b><strong>{item.title}</strong><small>{status==="done"?"✓ Завершено":status==="progress"?"● В работе":future?"◷ Откроется позже":"○ Впереди"}</small></a>})}</div></section>
    <div className="bottomGrid">
     <section id="projects" className="cabinetCard projectsCard"><div className="sectionHead"><h2><span>◇</span> Мои проекты</h2></div><div className="projectBody"><div className="projectText"><h3>Здесь появятся твои проекты</h3><p>Когда проекты будут добавлены в кабинет, ты увидишь их здесь.</p></div></div></section>
     <section id="materials" className="cabinetCard materialsCard"><div className="sectionHead"><h2><span>▱</span> Мои материалы</h2></div><div className="materialRow"><span className="materialIcon purpleBg">▤</span><b>Заметки</b><small>Пока нет файлов</small></div><div className="materialRow"><span className="materialIcon orangeBg">▣</span><b>Фотографии</b><small>Пока нет файлов</small></div><div className="materialRow"><span className="materialIcon purpleBg">▧</span><b>Исследования</b><small>Пока нет файлов</small></div></section>

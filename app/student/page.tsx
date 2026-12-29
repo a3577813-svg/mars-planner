@@ -1,4 +1,6 @@
 "use client";
+import {periodFetch} from "../lib/period-client";
+import {readPlannerValue,writePlannerValue,plannerKeys} from "../lib/planner-client";
 
 import Link from "next/link";
 import {useEffect,useState} from "react";
@@ -21,19 +23,20 @@ export default function StudentDashboard(){
 
  useEffect(()=>{
    const refresh=()=>{
-     setFilled(firstKeys.filter(k=>(localStorage.getItem(`mars-book-${k}`)||"").trim()).length);
-     const saved=Number(localStorage.getItem("mars-book-current-page")||"1");
+     setFilled(firstKeys.filter(k=>(readPlannerValue(`mars-book-${k}`)||"").trim()).length);
+     const saved=Number(readPlannerValue("mars-book-current-page")||"1");
      setCurrentPage(Math.min(38,Math.max(1,saved||1)));
    };
 
    refresh();
    window.addEventListener("focus",refresh);
-   return()=>window.removeEventListener("focus",refresh);
+   window.addEventListener("mars-server-data-loaded",refresh);
+   return()=>{window.removeEventListener("focus",refresh);window.removeEventListener("mars-server-data-loaded",refresh)};
  },[]);
 
- useEffect(()=>{fetch("/api/student/comment",{credentials:"include",cache:"no-store"}).then(r=>r.json()).then(data=>{if(data?.ok)setTutorComment(data.comment||"");}).catch(()=>{});},[]);
+ useEffect(()=>{periodFetch("/api/student/comment",{credentials:"include",cache:"no-store"}).then(r=>r.json()).then(data=>{if(data?.ok)setTutorComment(data.comment||"");}).catch(()=>{});},[]);
  useEffect(()=>{
-   fetch("/api/planner/submit",{
+   periodFetch("/api/planner/submit",{
      credentials:"include",
      cache:"no-store"
    })
@@ -43,7 +46,7 @@ export default function StudentDashboard(){
      })
      .catch(()=>{});
 
-   fetch("/api/student/access",{credentials:"include",cache:"no-store"})
+   periodFetch("/api/student/access",{credentials:"include",cache:"no-store"})
      .then(async response=>{
        const data=await response.json();
        if(!response.ok||!data.ok)throw new Error(data.error||"Ошибка загрузки доступа");
@@ -59,7 +62,7 @@ export default function StudentDashboard(){
        if(pages.length&&!pages.includes(currentPage)){
          const next=pages[0];
          setCurrentPage(next);
-         localStorage.setItem("mars-book-current-page",String(next));
+         writePlannerValue("mars-book-current-page",String(next));
        }
      })
      .catch(error=>console.error("Student access load error:",error));
@@ -73,7 +76,7 @@ export default function StudentDashboard(){
 
    const timer=window.setInterval(async()=>{
      try{
-       const response=await fetch("/api/planner/submit",{
+       const response=await periodFetch("/api/planner/submit",{
          credentials:"include",
          cache:"no-store"
        });
@@ -100,7 +103,7 @@ export default function StudentDashboard(){
    setSubmitLoading(true);
 
    try{
-     const response=await fetch("/api/planner/submit",{
+     const response=await periodFetch("/api/planner/submit",{
        method:"POST",
        credentials:"include"
      });

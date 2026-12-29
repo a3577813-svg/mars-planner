@@ -1,4 +1,5 @@
 "use client";
+import {readPlannerValue,writePlannerValue,plannerKeys} from "../lib/planner-client";
 
 import {useEffect} from "react";
 
@@ -34,18 +35,17 @@ function collectStats(total:number,isSenior:boolean){
 
   // LocalStorage is scanned only once. Image values can be very large, so they
   // are read only for the matching audience and never once per planner page.
-  for(let i=0;i<localStorage.length;i++){
-    const key=localStorage.key(i)||"";
+  for(const key of plannerKeys()){
     const attachment=attachmentPage(key,isSenior);
     if(attachment){
       if(key.endsWith(":image")){
-        const value=localStorage.getItem(key)||"";
+        const value=readPlannerValue(key)||"";
         if(value){
           attachments++;
           if(attachment<=total){stats[attachment].count++;stats[attachment].substantial++}
         }
       }else if(key.endsWith(":caption")){
-        const value=(localStorage.getItem(key)||"").trim();
+        const value=(readPlannerValue(key)||"").trim();
         if(value&&attachment<=total){stats[attachment].count++;if(value.length>=18)stats[attachment].substantial++}
       }
       continue;
@@ -53,7 +53,7 @@ function collectStats(total:number,isSenior:boolean){
 
     const page=pageFromKey(key,isSenior);
     if(!page||page>total)continue;
-    const value=(localStorage.getItem(key)||"").trim();
+    const value=(readPlannerValue(key)||"").trim();
     if(!value)continue;
     stats[page].count++;
     if(value.length>=18)stats[page].substantial++;
@@ -117,7 +117,7 @@ export default function DashboardProgressEnhancer(){
       const notStarted=Math.max(0,total-started);
       const primary=root.querySelector<HTMLAnchorElement>("a.primary");
       const currentKey=isSenior?"mars-senior-current-page":"mars-book-current-page";
-      const current=Math.min(total,Math.max(1,Number(localStorage.getItem(currentKey)||1)||1));
+      const current=Math.min(total,Math.max(1,Number(readPlannerValue(currentKey)||1)||1));
       const primaryText=`Продолжить с разворота ${current} →`;
       if(primary&&primary.textContent!==primaryText)primary.textContent=primaryText;
 
@@ -148,11 +148,15 @@ export default function DashboardProgressEnhancer(){
     const onStorage=()=>schedule(80);
     const onFocus=()=>schedule(20);
     window.addEventListener("storage",onStorage);
+    window.addEventListener("mars-server-data-loaded",onStorage);
+    window.addEventListener("mars-planner-storage-changed",onStorage);
     window.addEventListener("focus",onFocus);
     return()=>{
       window.clearTimeout(timer);
       cancelAnimationFrame(frame);
       window.removeEventListener("storage",onStorage);
+      window.removeEventListener("mars-server-data-loaded",onStorage);
+      window.removeEventListener("mars-planner-storage-changed",onStorage);
       window.removeEventListener("focus",onFocus);
     };
   },[]);

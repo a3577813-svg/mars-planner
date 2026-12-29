@@ -1,4 +1,5 @@
 "use client";
+import {periodFetch} from "./period-client";
 
 import {useCallback,useEffect,useState} from "react";
 import {
@@ -24,7 +25,7 @@ export function usePlannerAssignments(enabled=true){
 
       const responses=await Promise.all(
         audiences.map(async audience=>{
-          const response=await fetch(
+          const response=await periodFetch(
             `/api/spread-assignments?audience=${audience}`,
             {cache:"no-store"}
           );

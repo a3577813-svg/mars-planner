@@ -1,3 +1,4 @@
+import {periodRoute} from "../../../lib/period-server";
 import {NextRequest, NextResponse} from "next/server";
 import {db} from "../../../lib/db";
 import {getCurrentAdmin} from "../../../lib/admin-session";
@@ -6,7 +7,7 @@ function validAudience(value:string){
   return value==="middle"||value==="senior";
 }
 
-export async function GET(request:NextRequest){
+async function handleGET(request:NextRequest){
   const {searchParams}=new URL(request.url);
   const audience=searchParams.get("audience")||"";
   const pageNumber=Number(searchParams.get("page")||0);
@@ -18,7 +19,7 @@ export async function GET(request:NextRequest){
   const result=await db.query(
     `SELECT selector,text_value
      FROM spread_text_overrides
-     WHERE audience=$1 AND page_number=$2
+     WHERE period_id=mars_request_period() AND audience=$1 AND page_number=$2
      ORDER BY id`,
     [audience,pageNumber]
   );
@@ -32,7 +33,7 @@ export async function GET(request:NextRequest){
   });
 }
 
-export async function PUT(request:NextRequest){
+async function handlePUT(request:NextRequest){
   const admin=await getCurrentAdmin();
   if(!admin){
     return NextResponse.json({ok:false,error:"unauthorized"},{status:401});
@@ -52,13 +53,12 @@ export async function PUT(request:NextRequest){
     return NextResponse.json({ok:false,error:"invalid_request"},{status:400});
   }
 
-  const client=await db.connect();
+  const client=db;
   try{
-    await client.query("BEGIN");
 
     await client.query(
       `DELETE FROM spread_text_overrides
-       WHERE audience=$1 AND page_number=$2`,
+       WHERE period_id=mars_request_period() AND audience=$1 AND page_number=$2`,
       [audience,pageNumber]
     );
 
@@ -76,19 +76,14 @@ export async function PUT(request:NextRequest){
         [audience,pageNumber,item.selector,item.text]
       );
     }
-
-    await client.query("COMMIT");
   }catch(error){
-    await client.query("ROLLBACK");
     throw error;
-  }finally{
-    client.release();
   }
 
   return NextResponse.json({ok:true});
 }
 
-export async function DELETE(request:NextRequest){
+async function handleDELETE(request:NextRequest){
   const admin=await getCurrentAdmin();
   if(!admin){
     return NextResponse.json({ok:false,error:"unauthorized"},{status:401});
@@ -104,7 +99,7 @@ export async function DELETE(request:NextRequest){
 
   await db.query(
     `DELETE FROM spread_text_overrides
-     WHERE audience=$1 AND page_number=$2`,
+     WHERE period_id=mars_request_period() AND audience=$1 AND page_number=$2`,
     [audience,pageNumber]
   );
 
@@ -113,3 +108,11 @@ export async function DELETE(request:NextRequest){
 
 
 
+
+export const GET=periodRoute("public",false,handleGET);
+
+export const PUT=periodRoute("admin",true,handlePUT);
+
+export const DELETE=periodRoute("admin",true,handleDELETE);
+
+export const dynamic="force-dynamic";

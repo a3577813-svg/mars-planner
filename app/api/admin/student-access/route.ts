@@ -1,8 +1,9 @@
+import {periodRoute} from "../../../lib/period-server";
 import {NextResponse} from "next/server";
 import {db} from "../../../lib/db";
 import {getCurrentAdmin} from "../../../lib/admin-session";
 
-export async function GET(request:Request){
+async function handleGET(request:Request){
   try{
     const admin=await getCurrentAdmin();
 
@@ -43,7 +44,7 @@ export async function GET(request:Request){
     const accessResult=await db.query(
       `SELECT allowed_pages,updated_at
        FROM student_planner_access
-       WHERE student_id=$1
+       WHERE period_id=mars_request_period() AND student_id=$1
        LIMIT 1`,
       [studentId]
     );
@@ -66,7 +67,7 @@ export async function GET(request:Request){
   }
 }
 
-export async function PUT(request:Request){
+async function handlePUT(request:Request){
   try{
     const admin=await getCurrentAdmin();
 
@@ -116,7 +117,7 @@ export async function PUT(request:Request){
     await db.query(
       `INSERT INTO student_planner_access (student_id,allowed_pages,updated_at)
        VALUES ($1,$2,NOW())
-       ON CONFLICT (student_id)
+       ON CONFLICT (period_id,student_id)
        DO UPDATE SET
          allowed_pages=EXCLUDED.allowed_pages,
          updated_at=NOW()`,
@@ -136,3 +137,9 @@ export async function PUT(request:Request){
     );
   }
 }
+
+export const GET=periodRoute("admin",false,handleGET);
+
+export const PUT=periodRoute("admin",true,handlePUT);
+
+export const dynamic="force-dynamic";

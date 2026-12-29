@@ -1,10 +1,11 @@
 "use client";
+import {usePlannerField,readPlannerValue,writePlannerValue} from "../../lib/planner-client";
 
 import {useEffect,useState} from "react";
 import {usePlannerPageAccess} from "../../lib/use-planner-page-access";
 
 type FieldProps={id:string;label:string;rows?:number};
-function useStored(id:string){const[v,setV]=useState("");useEffect(()=>{const load=()=>setV(localStorage.getItem(`mars-senior-${id}`)||"");load();window.addEventListener("mars-server-data-loaded",load);const t=setTimeout(load,500);return()=>{clearTimeout(t);window.removeEventListener("mars-server-data-loaded",load)}},[id]);useEffect(()=>{const t=setTimeout(()=>localStorage.getItem(`mars-senior-${id}`)!==v&&localStorage.setItem(`mars-senior-${id}`,v),180);return()=>clearTimeout(t)},[id,v]);return[v,setV] as const}
+function useStored(id:string){return usePlannerField(`mars-senior-${id}`)}
 function Field({id,label,rows=3}:FieldProps){const[v,setV]=useStored(id);return <label className="field"><b>{label}</b><textarea rows={rows} value={v} onChange={e=>setV(e.target.value)}/></label>}
 function Checks({id,items}:{id:string;items:string[]}){const[v,setV]=useStored(id),a=v?v.split("||"):[];return <div className="checks">{items.map(x=><label key={x}><input type="checkbox" checked={a.includes(x)} onChange={()=>setV(a.includes(x)?a.filter(y=>y!==x).join("||"):[...a,x].join("||"))}/><span>{x}</span></label>)}</div>}
 function Choice({id,items}:{id:string;items:string[]}){const[v,setV]=useStored(id);return <div className="choices">{items.map(x=><label key={x}><input type="radio" name={id} checked={v===x} onChange={()=>setV(x)}/><span>{x}</span></label>)}</div>}
@@ -19,7 +20,7 @@ export default function SeniorBook(){const[page,setPage]=useState(()=>{
   if(typeof window==="undefined")return 1;
   const n=Number(new URLSearchParams(window.location.search).get("page")||1);
   return Math.min(3,Math.max(1,n));
-});useEffect(()=>{localStorage.setItem("mars-senior-current-page",String(page));history.replaceState(null,"",`/senior/book?page=${page}`);window.scrollTo({top:0,behavior:"smooth"})},[page]);const {accessChecked,hasPageAccess}=usePlannerPageAccess(
+});useEffect(()=>{writePlannerValue("mars-senior-current-page",String(page));history.replaceState(null,"",`/senior/book?page=${page}`);window.scrollTo({top:0,behavior:"smooth"})},[page]);const {accessChecked,hasPageAccess}=usePlannerPageAccess(
   page,
   "senior",
   true

@@ -1,4 +1,5 @@
 "use client";
+import {readPlannerValue,writePlannerValue,plannerKeys} from "../lib/planner-client";
 
 import {useEffect} from "react";
 
@@ -8,9 +9,8 @@ function valuesFor(page:number,isSenior:boolean){
   const values:string[]=[];
   const sourcePage=isSenior&&page===44?37:isSenior&&page===45?38:page;
   const prefixes=isSenior&&page>=29&&page<=43?[`mars-senior-p${page}-`]:[`mars-book-p${sourcePage}-`];
-  for(let i=0;i<localStorage.length;i++){
-    const key=localStorage.key(i)||"";
-    const value=(localStorage.getItem(key)||"").trim();
+  for(const key of plannerKeys()){
+    const value=(readPlannerValue(key)||"").trim();
     if(!value)continue;
     if(prefixes.some(prefix=>key.startsWith(prefix)))values.push(value);
     if(key.startsWith("mars-planner-attachment:")){
@@ -82,7 +82,7 @@ export default function DashboardMission(){
       const link=root.querySelector<HTMLAnchorElement>(isSenior?`.list>a:nth-child(${target})`:`.routeList>a:nth-child(${target})`);
       panel.innerHTML=`<p>${mission.eyebrow}</p><h3>${mission.title}</h3><div>${mission.text}</div><a href="${link?.getAttribute("href")||"#"}" data-mission-page="${target}">${mission.action} →</a>`;
       panel.querySelector("a")?.addEventListener("click",()=>{
-        localStorage.setItem(isSenior?"mars-senior-current-page":"mars-book-current-page",String(target));
+        writePlannerValue(isSenior?"mars-senior-current-page":"mars-book-current-page",String(target));
       });
     };
 
@@ -90,6 +90,8 @@ export default function DashboardMission(){
     const refresh=()=>requestAnimationFrame(apply);
     window.addEventListener("focus",refresh);
     window.addEventListener("storage",refresh);
+    window.addEventListener("mars-server-data-loaded",refresh);
+    window.addEventListener("mars-planner-storage-changed",refresh);
     document.addEventListener("input",refresh,true);
     document.addEventListener("change",refresh,true);
 //     const observer=new MutationObserver(refresh);
@@ -97,6 +99,8 @@ export default function DashboardMission(){
     return()=>{
       window.removeEventListener("focus",refresh);
       window.removeEventListener("storage",refresh);
+      window.removeEventListener("mars-server-data-loaded",refresh);
+      window.removeEventListener("mars-planner-storage-changed",refresh);
       document.removeEventListener("input",refresh,true);
       document.removeEventListener("change",refresh,true);
 //       observer.disconnect();

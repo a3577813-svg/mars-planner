@@ -1,0 +1,26 @@
+-- Synthetic minimal schema; not a dump of children's records.
+CREATE ROLE mars_app;
+CREATE TABLE users(id bigserial PRIMARY KEY,student_id varchar(50) UNIQUE NOT NULL,planner_type varchar(10) NOT NULL,password_hash text NOT NULL,is_active boolean NOT NULL DEFAULT true,display_name varchar(120),updated_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE staff_users(id bigserial PRIMARY KEY,login text NOT NULL,role text NOT NULL,is_active boolean NOT NULL DEFAULT true);
+CREATE TABLE planner_entries(id bigserial PRIMARY KEY,student_id varchar(50) REFERENCES users(student_id) ON DELETE CASCADE NOT NULL,planner_type varchar(10) NOT NULL,field_key text NOT NULL,value text NOT NULL,updated_at timestamptz NOT NULL DEFAULT now(), UNIQUE(student_id,planner_type,field_key));
+CREATE TABLE planner_attachments(id bigserial PRIMARY KEY,student_id varchar(50) REFERENCES users(student_id) ON DELETE CASCADE NOT NULL,planner_type varchar(10) NOT NULL,attachment_key text NOT NULL,image_data text,caption text NOT NULL DEFAULT '',updated_at timestamptz NOT NULL DEFAULT now(),UNIQUE(student_id,planner_type,attachment_key));
+CREATE TABLE planner_submissions(id bigserial PRIMARY KEY,student_id varchar(50) REFERENCES users(student_id) ON DELETE CASCADE NOT NULL,planner_type varchar(10) NOT NULL,status text NOT NULL,pdf_path text,submitted_at timestamptz DEFAULT now(),updated_at timestamptz DEFAULT now(),UNIQUE(student_id,planner_type));
+CREATE TABLE tutor_comments(id bigserial PRIMARY KEY,student_id varchar(50) REFERENCES users(student_id) ON DELETE CASCADE NOT NULL,staff_id bigint REFERENCES staff_users(id) ON DELETE CASCADE NOT NULL,comment text,updated_at timestamptz DEFAULT now(),UNIQUE(student_id,staff_id));
+CREATE TABLE tutor_spread_reviews(id bigserial PRIMARY KEY,student_id varchar(50) REFERENCES users(student_id) ON DELETE CASCADE NOT NULL,staff_id bigint REFERENCES staff_users(id) ON DELETE CASCADE NOT NULL,planner_type varchar(10) NOT NULL,page integer NOT NULL,status text,comment text,updated_at timestamptz DEFAULT now(),UNIQUE(student_id,staff_id,planner_type,page));
+CREATE TABLE student_planner_access(student_id varchar(50) PRIMARY KEY REFERENCES users(student_id) ON DELETE CASCADE,allowed_pages integer[] NOT NULL,updated_at timestamptz DEFAULT now());
+CREATE TABLE staff_student_assignments(staff_id bigint REFERENCES staff_users(id) ON DELETE CASCADE NOT NULL,student_id varchar(50) REFERENCES users(student_id) ON DELETE CASCADE NOT NULL,created_at timestamptz DEFAULT now(),PRIMARY KEY(staff_id,student_id));
+CREATE TABLE spread_assignments(id bigserial PRIMARY KEY,audience text NOT NULL,page_number integer NOT NULL,week text,start_date date,end_date date,visible boolean,updated_at timestamptz DEFAULT now());
+CREATE UNIQUE INDEX spreads_natural_key ON spread_assignments(audience,page_number);
+CREATE TABLE spread_text_overrides(id bigserial PRIMARY KEY,audience text NOT NULL,page_number integer NOT NULL,selector text NOT NULL,text_value text,updated_at timestamptz DEFAULT now(),UNIQUE(audience,page_number,selector));
+CREATE TABLE calendar_events(id bigserial PRIMARY KEY,title text,start_date date,end_date date,icon text,sort_order integer,is_active boolean,updated_at timestamptz DEFAULT now());
+INSERT INTO users(student_id,planner_type,password_hash,display_name) VALUES('TEST1','middle','synthetic','Test 1'),('TEST2','senior','synthetic','Test 2');
+INSERT INTO staff_users(login,role) VALUES('tutor1','teacher'),('tutor2','teacher');
+INSERT INTO staff_student_assignments(staff_id,student_id) VALUES(1,'TEST1'),(2,'TEST2');
+INSERT INTO planner_entries(student_id,planner_type,field_key,value) VALUES('TEST1','middle','mars-book-p1-test','first semester');
+INSERT INTO planner_attachments(student_id,planner_type,attachment_key,image_data,caption) VALUES('TEST1','middle','test','data:image/png;base64,AAAA','first caption');
+INSERT INTO tutor_comments(student_id,staff_id,comment) VALUES('TEST1',1,'old comment');
+INSERT INTO tutor_spread_reviews(student_id,staff_id,planner_type,page,status,comment) VALUES('TEST1',1,'middle',1,'great','old review');
+INSERT INTO student_planner_access(student_id,allowed_pages) VALUES('TEST1',ARRAY[1,2]),('TEST2',ARRAY[1]);
+INSERT INTO spread_assignments(audience,page_number,week,visible) VALUES('middle',1,'week 1',true),('senior',1,'week 1',true);
+INSERT INTO spread_text_overrides(audience,page_number,selector,text_value) VALUES('middle',1,'h1','template');
+INSERT INTO calendar_events(title,start_date,icon,sort_order,is_active) VALUES('Test event','2027-01-11','X',1,true);

@@ -1,11 +1,12 @@
 "use client";
+import {usePlannerField,readPlannerValue,writePlannerValue} from "../lib/planner-client";
 
 import {useEffect,useState} from "react";
 import {usePlannerPageAccess} from "../lib/use-planner-page-access";
 import {seniorPageHrefWithParams,seniorReturnHref} from "../lib/senior-planner-map";
 
 type FieldProps={id:string;label:string;rows?:number};
-function useStored(id:string){const[v,setV]=useState("");useEffect(()=>{const load=()=>setV(localStorage.getItem(`mars-book-${id}`)||"");load();window.addEventListener("mars-server-data-loaded",load);const t=setTimeout(load,500);return()=>{clearTimeout(t);window.removeEventListener("mars-server-data-loaded",load)}},[id]);useEffect(()=>{const t=setTimeout(()=>localStorage.getItem(`mars-book-${id}`)!==v&&localStorage.setItem(`mars-book-${id}`,v),180);return()=>clearTimeout(t)},[id,v]);return[v,setV] as const}
+function useStored(id:string){return usePlannerField(`mars-book-${id}`)}
 function Field({id,label,rows=3}:FieldProps){const[v,setV]=useStored(id);return <label className="field"><b>{label}</b><textarea rows={rows} value={v} onChange={e=>setV(e.target.value)}/></label>}
 function Checks({id,items}:{id:string;items:string[]}){const[v,setV]=useStored(id),a=v?v.split("||"):[];return <div className="checks">{items.map(x=><label key={x}><input type="checkbox" checked={a.includes(x)} onChange={()=>setV(a.includes(x)?a.filter(y=>y!==x).join("||"):[...a,x].join("||"))}/><span>{x}</span></label>)}</div>}
 function Choice({id,items}:{id:string;items:string[]}){const[v,setV]=useStored(id);return <div className="choices">{items.map(x=><label key={x} className={v===x?"sel":""}><input type="radio" name={id} checked={v===x} onChange={()=>setV(x)}/><span>{x}</span></label>)}</div>}
@@ -20,7 +21,7 @@ function Spread20(){const statements=["Мы можем объяснить иде
 function Spread21(){return <Pages n={21} left={<><p className="eyebrow">МОЯ ПРОЕКТНАЯ ВСЕЛЕННАЯ</p><h1>Где про мой проект говорили?</h1><p>Чтобы увидеть, какой я уже крутой(ая) и что я создавал(а).</p><Checks id="p21-media" items={["Пост в школьном чате","Пост на сайте МАРС","Фото/видео на событии","Рассказывали кураторы","Показали на МАРСФЕСТе","Публикация в соцсетях","Другое"]}/><Field id="p21-links" label="👉 Ссылки или фото" rows={10}/></>} right={<><h1>Что этот проект говорит обо мне?</h1><Field id="p21-can" label="Я могу…" rows={7}/><Field id="p21-skill" label="• Я умею…" rows={6}/><Field id="p21-interest" label="• Мне интересно…" rows={6}/><Field id="p21-cv" label="🪪 Одна фраза, которую я положу в своё резюме:" rows={6}/><Field id="p21-notes" label="Заметки" rows={10}/></>}/>}
 
 const spreads=[Spread19,Spread20,Spread21];
-export default function BookNext3(){const[page,setPage]=useState(19);useEffect(()=>{const raw=Number(new URLSearchParams(location.search).get("page")||19);setPage(Math.min(21,Math.max(19,raw)))},[]);useEffect(()=>{const p=new URLSearchParams(location.search);p.set("page",String(page));history.replaceState(null,"",`${location.pathname}?${p.toString()}`);localStorage.setItem("mars-book-current-page",String(page));window.scrollTo({top:0,behavior:"smooth"})},[page]);const {accessChecked,hasPageAccess}=usePlannerPageAccess(
+export default function BookNext3(){const[page,setPage]=useState(19);useEffect(()=>{const raw=Number(new URLSearchParams(location.search).get("page")||19);setPage(Math.min(21,Math.max(19,raw)))},[]);useEffect(()=>{const p=new URLSearchParams(location.search);p.set("page",String(page));history.replaceState(null,"",`${location.pathname}?${p.toString()}`);writePlannerValue("mars-book-current-page",String(page));window.scrollTo({top:0,behavior:"smooth"})},[page]);const {accessChecked,hasPageAccess}=usePlannerPageAccess(
   page,
   typeof window!=="undefined"&&new URLSearchParams(window.location.search).get("senior")==="1"?"senior":"middle",
   typeof window==="undefined"||!["admin-edit","teacher","methodist"].includes(new URLSearchParams(window.location.search).get("mode")||"")

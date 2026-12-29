@@ -1,3 +1,4 @@
+import {periodRoute} from "../../../lib/period-server";
 import {NextResponse} from "next/server";
 import {db} from "../../../lib/db";
 import {getCurrentStaff} from "../../../lib/staff-session";
@@ -8,14 +9,14 @@ function validPage(value:number,plannerType:string){
  return Number.isInteger(value)&&value>=1&&value<=total;
 }
 
-export async function GET(request:Request){
+async function handleGET(request:Request){
  try{
   const url=new URL(request.url);
   const page=Number(url.searchParams.get("page")||"0");
   const requestedStudent=String(url.searchParams.get("student")||"").trim();
 
   const staff=await getCurrentStaff();
-  if(staff){
+  if(staff&&requestedStudent){
    if(staff.role!=="teacher"&&staff.role!=="methodist"){
     return NextResponse.json({ok:false,error:"Недостаточно прав"},{status:403});
    }
@@ -24,7 +25,7 @@ export async function GET(request:Request){
    }
 
    const assignmentResult=await db.query(
-    "SELECT 1 FROM staff_student_assignments WHERE staff_id=$1 AND student_id=$2 LIMIT 1",
+    "SELECT 1 FROM staff_student_assignments WHERE period_id=mars_request_period() AND staff_id=$1 AND student_id=$2 LIMIT 1",
     [staff.id,requestedStudent]
    );
    if(!assignmentResult.rows[0]){
@@ -46,14 +47,14 @@ export async function GET(request:Request){
       `SELECT r.status,r.comment,r.updated_at,su.login AS author
        FROM tutor_spread_reviews r
        JOIN staff_users su ON su.id=r.staff_id
-       WHERE r.student_id=$1 AND r.planner_type=$2 AND r.page=$3
+       WHERE r.period_id=mars_request_period() AND r.student_id=$1 AND r.planner_type=$2 AND r.page=$3
        ORDER BY r.updated_at DESC`,
       [student.student_id,student.planner_type,page]
      )
     :await db.query(
       `SELECT status,comment,updated_at
        FROM tutor_spread_reviews
-       WHERE student_id=$1 AND staff_id=$2 AND planner_type=$3 AND page=$4
+       WHERE period_id=mars_request_period() AND student_id=$1 AND staff_id=$2 AND planner_type=$3 AND page=$4
        LIMIT 1`,
       [student.student_id,staff.id,student.planner_type,page]
      );
@@ -82,7 +83,7 @@ export async function GET(request:Request){
    `SELECT r.status,r.comment,r.updated_at,su.login AS author
     FROM tutor_spread_reviews r
     JOIN staff_users su ON su.id=r.staff_id
-    WHERE r.student_id=$1 AND r.planner_type=$2 AND r.page=$3
+    WHERE r.period_id=mars_request_period() AND r.student_id=$1 AND r.planner_type=$2 AND r.page=$3
     ORDER BY r.updated_at DESC`,
    [student.student_id,student.planner_type,page]
   );
@@ -104,7 +105,7 @@ export async function GET(request:Request){
  }
 }
 
-export async function PUT(request:Request){
+async function handlePUT(request:Request){
  try{
   const staff=await getCurrentStaff();
   if(!staff)return NextResponse.json({ok:false,error:"Не авторизован"},{status:401});
@@ -122,7 +123,7 @@ export async function PUT(request:Request){
   }
 
   const assignmentResult=await db.query(
-   "SELECT 1 FROM staff_student_assignments WHERE staff_id=$1 AND student_id=$2 LIMIT 1",
+   "SELECT 1 FROM staff_student_assignments WHERE period_id=mars_request_period() AND staff_id=$1 AND student_id=$2 LIMIT 1",
    [staff.id,studentId]
   );
   if(!assignmentResult.rows[0]){
@@ -141,14 +142,14 @@ export async function PUT(request:Request){
 
   if(!status&&!comment){
    await db.query(
-    "DELETE FROM tutor_spread_reviews WHERE student_id=$1 AND staff_id=$2 AND planner_type=$3 AND page=$4",
+    "DELETE FROM tutor_spread_reviews WHERE period_id=mars_request_period() AND student_id=$1 AND staff_id=$2 AND planner_type=$3 AND page=$4",
     [student.student_id,staff.id,student.planner_type,page]
    );
   }else{
    await db.query(
     `INSERT INTO tutor_spread_reviews(student_id,staff_id,planner_type,page,status,comment,updated_at)
      VALUES($1,$2,$3,$4,$5,$6,NOW())
-     ON CONFLICT(student_id,staff_id,planner_type,page)
+     ON CONFLICT (period_id,student_id,staff_id,planner_type,page)
      DO UPDATE SET status=EXCLUDED.status,comment=EXCLUDED.comment,updated_at=NOW()`,
     [student.student_id,staff.id,student.planner_type,page,status,comment]
    );
@@ -160,3 +161,9 @@ export async function PUT(request:Request){
   return NextResponse.json({ok:false,error:"Ошибка сервера"},{status:500});
  }
 }
+
+export const GET=periodRoute("mixed",false,handleGET);
+
+export const PUT=periodRoute("staff",true,handlePUT);
+
+export const dynamic="force-dynamic";

@@ -1,8 +1,9 @@
+import {periodRoute} from "../../lib/period-server";
 import {NextResponse} from "next/server";
 import {db} from "../../lib/db";
 import {getCurrentStudent} from "../../lib/session";
 
-export async function GET(){
+async function handleGET(){
   try{
     const student=await getCurrentStudent();
 
@@ -16,16 +17,20 @@ export async function GET(){
     const result=await db.query(
       `SELECT field_key,value,updated_at
        FROM planner_entries
-       WHERE student_id=$1 AND planner_type=$2
+       WHERE period_id=mars_request_period() AND student_id=$1 AND planner_type=$2
        ORDER BY field_key`,
       [student.student_id,student.planner_type]
     );
 
+    const attachments=await db.query(
+      "SELECT attachment_key,caption,(image_data IS NOT NULL AND image_data<>'') AS has_image FROM planner_attachments WHERE period_id=mars_request_period() AND student_id=$1 AND planner_type=$2",
+      [student.student_id,student.planner_type]
+    );
     return NextResponse.json({
       ok:true,
       studentId:student.student_id,
       plannerType:student.planner_type,
-      entries:result.rows
+      entries:result.rows,attachments:attachments.rows
     });
   }catch(error){
     console.error("Planner GET error:",error);
@@ -36,7 +41,7 @@ export async function GET(){
   }
 }
 
-export async function PUT(request:Request){
+async function handlePUT(request:Request){
   try{
     const student=await getCurrentStudent();
 
@@ -60,7 +65,7 @@ export async function PUT(request:Request){
       `INSERT INTO planner_entries
        (student_id,planner_type,field_key,value,updated_at)
        VALUES ($1,$2,$3,$4,NOW())
-       ON CONFLICT (student_id,planner_type,field_key)
+       ON CONFLICT (period_id,student_id,planner_type,field_key)
        DO UPDATE SET
          value=EXCLUDED.value,
          updated_at=NOW()`,
@@ -76,3 +81,9 @@ export async function PUT(request:Request){
     );
   }
 }
+
+export const GET=periodRoute("student",false,handleGET);
+
+export const PUT=periodRoute("student",true,handlePUT);
+
+export const dynamic="force-dynamic";

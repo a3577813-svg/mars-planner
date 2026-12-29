@@ -1,10 +1,11 @@
 "use client";
+import {usePlannerField,readPlannerValue,writePlannerValue} from "../lib/planner-client";
 
 import {useEffect,useState} from "react";
 import {usePlannerPageAccess} from "../lib/use-planner-page-access";
 
 type FieldProps={id:string;label:string;rows?:number};
-function useStored(id:string){const[v,setV]=useState("");useEffect(()=>{const load=()=>setV(localStorage.getItem(`mars-book-${id}`)||"");load();window.addEventListener("mars-server-data-loaded",load);const t=setTimeout(load,500);return()=>{clearTimeout(t);window.removeEventListener("mars-server-data-loaded",load)}},[id]);useEffect(()=>{const t=setTimeout(()=>localStorage.getItem(`mars-book-${id}`)!==v&&localStorage.setItem(`mars-book-${id}`,v),180);return()=>clearTimeout(t)},[id,v]);return[v,setV] as const}
+function useStored(id:string){return usePlannerField(`mars-book-${id}`)}
 function Field({id,label,rows=3}:FieldProps){const[v,setV]=useStored(id);return <label className="field"><b>{label}</b><textarea rows={rows} value={v} onChange={e=>setV(e.target.value)}/></label>}
 function Note({text}:{text:string}){return <aside className="compactNote"><p>{text}</p></aside>}
 function Pages({n,left,right}:{n:number;left:React.ReactNode;right:React.ReactNode}){return <><article className="page left"><div className="num">{String(n).padStart(2,"0")}</div>{left}</article><article className="page right">{right}</article></>}
@@ -17,7 +18,7 @@ function Spread35(){return <Pages n={35} left={<><p className="eyebrow">ШТАБ
 function Spread36(){return <Pages n={36} left={<><p className="eyebrow">ШТАБ-КВАРТИРА. ПЛАНИРОВАНИЕ РЕАЛИЗАЦИИ</p><h1>Свободное пространство «Мои заметки и расчёты»</h1><p>Для конкретных вычислений, скетчей макетов, текстов для соцсетей, списка тем для обсуждения с экспертами.</p><Field id="p36-calculations" label="Расчёты и бюджетные заметки" rows={18}/></>} right={<><h1>Скетчи, тексты и вопросы</h1><Field id="p36-sketches" label="Скетчи макетов и схемы" rows={12}/><Field id="p36-social" label="Тексты и идеи для социальных сетей" rows={9}/><Field id="p36-experts" label="Темы и вопросы для обсуждения с экспертами" rows={9}/></>}/>}
 
 const spreads=[Spread34,Spread35,Spread36];
-export default function BookNext8(){const[page,setPage]=useState(34);useEffect(()=>{const raw=Number(new URLSearchParams(location.search).get("page")||34);setPage(Math.min(36,Math.max(34,raw)))},[]);useEffect(()=>{const p=new URLSearchParams(location.search);p.set("page",String(page));history.replaceState(null,"",`${location.pathname}?${p.toString()}`);localStorage.setItem("mars-book-current-page",String(page));window.scrollTo({top:0,behavior:"smooth"})},[page]);const {accessChecked,hasPageAccess}=usePlannerPageAccess(
+export default function BookNext8(){const[page,setPage]=useState(34);useEffect(()=>{const raw=Number(new URLSearchParams(location.search).get("page")||34);setPage(Math.min(36,Math.max(34,raw)))},[]);useEffect(()=>{const p=new URLSearchParams(location.search);p.set("page",String(page));history.replaceState(null,"",`${location.pathname}?${p.toString()}`);writePlannerValue("mars-book-current-page",String(page));window.scrollTo({top:0,behavior:"smooth"})},[page]);const {accessChecked,hasPageAccess}=usePlannerPageAccess(
   page,
   typeof window!=="undefined"&&new URLSearchParams(window.location.search).get("senior")==="1"?"senior":"middle",
   typeof window==="undefined"||!["admin-edit","teacher","methodist"].includes(new URLSearchParams(window.location.search).get("mode")||"")

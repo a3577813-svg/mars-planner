@@ -1,11 +1,12 @@
 "use client";
+import {usePlannerField,readPlannerValue,writePlannerValue} from "../../lib/planner-client";
 
 import {useEffect,useState} from "react";
 import {usePlannerPageAccess} from "../../lib/use-planner-page-access";
 import {seniorPageHrefWithParams,seniorReturnHref} from "../../lib/senior-planner-map";
 
 type FieldProps={id:string;label:string;rows?:number};
-function useStored(id:string){const[v,setV]=useState("");const readOnly=typeof window!=="undefined"&&["teacher","methodist"].includes(new URLSearchParams(window.location.search).get("mode")||"");useEffect(()=>{const load=()=>setV(localStorage.getItem(`mars-senior-${id}`)||"");load();window.addEventListener("mars-server-data-loaded",load);const t=setTimeout(load,500);return()=>{clearTimeout(t);window.removeEventListener("mars-server-data-loaded",load)}},[id]);useEffect(()=>{if(readOnly)return;const t=setTimeout(()=>localStorage.getItem(`mars-senior-${id}`)!==v&&localStorage.setItem(`mars-senior-${id}`,v),180);return()=>clearTimeout(t)},[id,v,readOnly]);return[v,setV,readOnly] as const}
+function useStored(id:string){return usePlannerField(`mars-senior-${id}`)}
 function Field({id,label,rows=4}:FieldProps){const[v,setV,readOnly]=useStored(id);return <label className="field"><b>{label}</b><textarea rows={rows} value={v} readOnly={readOnly} onChange={e=>setV(e.target.value)}/></label>}
 function Checks({id,items}:{id:string;items:string[]}){const[v,setV,readOnly]=useStored(id),a=v?v.split("||"):[];return <div className="checks">{items.map(x=><label key={x}><input type="checkbox" checked={a.includes(x)} disabled={readOnly} onChange={()=>setV(a.includes(x)?a.filter(y=>y!==x).join("||"):[...a,x].join("||"))}/><span>{x}</span></label>)}</div>}
 function Note({title,text}:{title:string;text:string}){return <aside className="compactNote"><b>{title}</b><p>{text}</p></aside>}
@@ -23,7 +24,7 @@ export default function SeniorUnique5(){const[page,setPage]=useState(()=>{
   const n=Number(new URLSearchParams(window.location.search).get("page")||41);
   return Math.min(43,Math.max(41,n));
 });useEffect(()=>{
-  localStorage.setItem("mars-senior-current-page",String(page));
+  writePlannerValue("mars-senior-current-page",String(page));
   const params=new URLSearchParams(window.location.search);
   params.set("page",String(page));
   history.replaceState(null,"",`/senior/unique5?${params.toString()}`);

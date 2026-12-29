@@ -1,4 +1,5 @@
 "use client";
+import {periodFetch} from "./period-client";
 
 import {useEffect,useState} from "react";
 
@@ -22,7 +23,7 @@ export function usePlannerPageAccess(
 
     let cancelled=false;
 
-    fetch("/api/student/access",{
+    periodFetch("/api/student/access",{
       credentials:"include",
       cache:"no-store"
     })

@@ -1,8 +1,9 @@
+import {periodRoute} from "../../../lib/period-server";
 import {NextResponse} from "next/server";
 import {db} from "../../../lib/db";
 import {getCurrentStudent} from "../../../lib/session";
 
-export async function GET(){
+async function handleGET(){
   try{
     const student=await getCurrentStudent();
 
@@ -16,7 +17,7 @@ export async function GET(){
     const result=await db.query(
       `SELECT spa.allowed_pages, u.display_name
        FROM users u
-       LEFT JOIN student_planner_access spa ON spa.student_id=u.student_id
+       LEFT JOIN student_planner_access spa ON spa.period_id=mars_request_period() AND spa.student_id=u.student_id
        WHERE u.student_id=$1
        LIMIT 1`,
       [student.student_id]
@@ -43,3 +44,7 @@ export async function GET(){
     );
   }
 }
+
+export const GET=periodRoute("student",false,handleGET);
+
+export const dynamic="force-dynamic";

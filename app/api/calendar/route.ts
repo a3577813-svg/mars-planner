@@ -1,3 +1,4 @@
+import {periodRoute} from "../../lib/period-server";
 import {NextResponse} from "next/server";
 import {db} from "../../lib/db";
 import {getCurrentAdmin} from "../../lib/admin-session";
@@ -11,12 +12,12 @@ type CalendarEventInput={
   icon?:string;
 };
 
-export async function GET(){
+async function handleGET(){
   try{
     const result=await db.query(
       `SELECT id,title,start_date::text AS start_date,end_date::text AS end_date,icon,sort_order
        FROM calendar_events
-       WHERE is_active=TRUE
+       WHERE period_id=mars_request_period() AND is_active=TRUE
        ORDER BY start_date,sort_order,id`
     );
 
@@ -36,7 +37,7 @@ export async function GET(){
   }
 }
 
-export async function PUT(request:Request){
+async function handlePUT(request:Request){
   const admin=await getCurrentAdmin();
 
   if(!admin){
@@ -65,10 +66,9 @@ export async function PUT(request:Request){
       }
     }
 
-    const client=await db.connect();
+    const client=db;
     try{
-      await client.query("BEGIN");
-      await client.query("DELETE FROM calendar_events");
+      await client.query("DELETE FROM calendar_events WHERE period_id=mars_request_period()");
 
       for(let i=0;i<events.length;i++){
         const item=events[i];
@@ -85,13 +85,8 @@ export async function PUT(request:Request){
           ]
         );
       }
-
-      await client.query("COMMIT");
     }catch(error){
-      await client.query("ROLLBACK");
       throw error;
-    }finally{
-      client.release();
     }
 
     return NextResponse.json({ok:true,count:events.length});
@@ -100,3 +95,7 @@ export async function PUT(request:Request){
     return NextResponse.json({ok:false,error:"Ошибка сервера"},{status:500});
   }
 }
+
+export const GET=periodRoute("public",false,handleGET);
+
+export const PUT=periodRoute("admin",true,handlePUT);

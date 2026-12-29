@@ -1,11 +1,12 @@
 "use client";
 
 import {useEffect} from "react";
+import {clientPeriod} from "../lib/period-client";
 import { loginDisplayCookie, loginPaths, type LoginRole } from "../lib/login-display";
 
 type Role=LoginRole;
 
-const homeFor=(role:Role)=>role==="student7"?"/student":role==="student8"?"/senior":`/${role}`;
+const homeFor=(role:Role)=>role==="student7"?"/student":role==="student8"?"/senior/cabinet-preview":`/${role}`;
 
 function allowed(role:Role,path:string,search:string){
   const params=new URLSearchParams(search);
@@ -13,6 +14,7 @@ function allowed(role:Role,path:string,search:string){
   const adminEditMode=params.get("mode")==="admin-edit";
   const senior=params.get("senior")==="1";
   if(path==="/")return true;
+  if(path==="/archive")return true;
   if(path==="/senior/cabinet-preview")return true;
   if(role==="admin")return path.startsWith("/admin")||(path.startsWith("/book")&&adminEditMode)||(path.startsWith("/senior/unique")&&adminEditMode);
   if(role==="methodist")return path.startsWith("/methodist")||((path.startsWith("/book")||path.startsWith("/senior/unique"))&&params.get("mode")==="methodist");
@@ -52,6 +54,11 @@ export default function RoleAccessControl(){
       try {
         restoreLoginDisplay();
         role = localStorage.getItem("mars-active-account") as Role | null;
+        const actor=clientPeriod()?.actors.student;
+        if(actor&&(role==="student7"||role==="student8")){
+          role=actor.endsWith(":senior")?"student8":"student7";
+          localStorage.setItem("mars-active-account",role);
+        }
       } catch {
         location.replace("/?error=storage");
         return;

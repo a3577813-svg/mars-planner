@@ -1,8 +1,9 @@
+import {periodRoute} from "../../../lib/period-server";
 import {NextResponse} from "next/server";
 import {db} from "../../../lib/db";
 import {getCurrentStaff} from "../../../lib/staff-session";
 
-export async function GET(request:Request){
+async function handleGET(request:Request){
 try{
 const staff=await getCurrentStaff();
 
@@ -30,7 +31,7 @@ return NextResponse.json(
 }
 
 const assignmentResult=await db.query(
-"SELECT 1 FROM staff_student_assignments WHERE staff_id=$1 AND student_id=$2 LIMIT 1",
+"SELECT 1 FROM staff_student_assignments WHERE period_id=mars_request_period() AND staff_id=$1 AND student_id=$2 LIMIT 1",
 [staff.id,studentId]
 );
 
@@ -56,15 +57,19 @@ return NextResponse.json(
 }
 
 const result=await db.query(
-"SELECT field_key,value,updated_at FROM planner_entries WHERE student_id=$1 AND planner_type=$2 ORDER BY field_key",
+"SELECT field_key,value,updated_at FROM planner_entries WHERE period_id=mars_request_period() AND student_id=$1 AND planner_type=$2 ORDER BY field_key",
 [student.student_id,student.planner_type]
 );
 
-return NextResponse.json({
+const attachments=await db.query(
+      "SELECT attachment_key,caption,(image_data IS NOT NULL AND image_data<>'') AS has_image FROM planner_attachments WHERE period_id=mars_request_period() AND student_id=$1 AND planner_type=$2",
+      [student.student_id,student.planner_type]
+    );
+    return NextResponse.json({
 ok:true,
 studentId:student.student_id,
 plannerType:student.planner_type,
-entries:result.rows
+entries:result.rows,attachments:attachments.rows
 });
 }catch(error){
 console.error("Staff planner GET error:",error);
@@ -75,3 +80,7 @@ return NextResponse.json(
 );
 }
 }
+
+export const GET=periodRoute("staff",false,handleGET);
+
+export const dynamic="force-dynamic";

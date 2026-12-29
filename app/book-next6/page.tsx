@@ -1,11 +1,12 @@
 "use client";
+import {usePlannerField,readPlannerValue,writePlannerValue} from "../lib/planner-client";
 
 import {useEffect,useState} from "react";
 import {usePlannerPageAccess} from "../lib/use-planner-page-access";
 import {seniorPageHrefWithParams} from "../lib/senior-planner-map";
 
 type FieldProps={id:string;label:string;rows?:number};
-function useStored(id:string){const[v,setV]=useState("");useEffect(()=>{const load=()=>setV(localStorage.getItem(`mars-book-${id}`)||"");load();window.addEventListener("mars-server-data-loaded",load);const t=setTimeout(load,500);return()=>{clearTimeout(t);window.removeEventListener("mars-server-data-loaded",load)}},[id]);useEffect(()=>{const t=setTimeout(()=>localStorage.getItem(`mars-book-${id}`)!==v&&localStorage.setItem(`mars-book-${id}`,v),180);return()=>clearTimeout(t)},[id,v]);return[v,setV] as const}
+function useStored(id:string){return usePlannerField(`mars-book-${id}`)}
 function Field({id,label,rows=3}:FieldProps){const[v,setV]=useStored(id);return <label className="field"><b>{label}</b><textarea rows={rows} value={v} onChange={e=>setV(e.target.value)}/></label>}
 function Checks({id,items}:{id:string;items:string[]}){const[v,setV]=useStored(id),a=v?v.split("||"):[];return <div className="checks">{items.map(x=><label key={x}><input type="checkbox" checked={a.includes(x)} onChange={()=>setV(a.includes(x)?a.filter(y=>y!==x).join("||"):[...a,x].join("||"))}/><span>{x}</span></label>)}</div>}
 function Note({text}:{text:string}){return <aside className="compactNote"><p>{text}</p></aside>}
@@ -18,7 +19,7 @@ function Spread29(){return <Pages n={29} left={<><p className="eyebrow">МОЯ �
 function Spread30(){return <Pages n={30} left={<><p className="eyebrow">МОЯ ПРОЕКТНАЯ ВСЕЛЕННАЯ</p><h1>Где про мой проект говорили?</h1><p>(чтобы увидеть, какой я уже крутой(ая) и что я создавал(а))</p><Checks id="p30-media" items={["Пост в школьном чате","Пост на сайте МАРС","Фото/видео на событии","Рассказывали кураторы","Показали на МАРСФЕСТе","Публикация в соцсетях","Другое"]}/><Field id="p30-links" label="👉 Ссылки или фото:" rows={18}/></>} right={<><h1>Что этот проект говорит обо мне?</h1><Field id="p30-can" label="Я могу…" rows={9}/><Field id="p30-skill" label="• Я умею…" rows={8}/><Field id="p30-interest" label="• Мне интересно…" rows={8}/><Field id="p30-cv" label="🪪 Одна фраза, которую я положу в своё резюме:" rows={8}/><Field id="p30-notes" label="Заметки" rows={10}/></>}/>}
 
 const spreads=[Spread28,Spread29,Spread30];
-export default function BookNext6(){const[page,setPage]=useState(28);useEffect(()=>{const raw=Number(new URLSearchParams(location.search).get("page")||28);setPage(Math.min(30,Math.max(28,raw)))},[]);useEffect(()=>{const p=new URLSearchParams(location.search);p.set("page",String(page));history.replaceState(null,"",`${location.pathname}?${p.toString()}`);localStorage.setItem("mars-book-current-page",String(page));window.scrollTo({top:0,behavior:"smooth"})},[page]);const params=typeof window!=="undefined"?new URLSearchParams(window.location.search):null;
+export default function BookNext6(){const[page,setPage]=useState(28);useEffect(()=>{const raw=Number(new URLSearchParams(location.search).get("page")||28);setPage(Math.min(30,Math.max(28,raw)))},[]);useEffect(()=>{const p=new URLSearchParams(location.search);p.set("page",String(page));history.replaceState(null,"",`${location.pathname}?${p.toString()}`);writePlannerValue("mars-book-current-page",String(page));window.scrollTo({top:0,behavior:"smooth"})},[page]);const params=typeof window!=="undefined"?new URLSearchParams(window.location.search):null;
 const {accessChecked,hasPageAccess}=usePlannerPageAccess(
   page,
   params?.get("senior")==="1"?"senior":"middle",

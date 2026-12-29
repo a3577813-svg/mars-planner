@@ -1,10 +1,12 @@
-import fs from "fs";
+import {periodRoute,currentPeriodId} from "../../../lib/period-server";
+import path from "path";
+import {periodPdfDir,streamPdf} from "../../../lib/period-pdf";
 import {NextResponse} from "next/server";
 import {getCurrentAdmin} from "../../../lib/admin-session";
 
 export const runtime="nodejs";
 
-export async function GET(){
+async function handleGET(){
   try{
     const admin=await getCurrentAdmin();
 
@@ -15,27 +17,9 @@ export async function GET(){
       );
     }
 
-    const filePath=
-      "/opt/mars-planner/storage/submissions/all-submissions.pdf";
-
-    if(!fs.existsSync(filePath)){
-      return NextResponse.json(
-        {ok:false,error:"Общий PDF пока не сформирован"},
-        {status:404}
-      );
-    }
-
-    const pdf=fs.readFileSync(filePath);
-
-    return new NextResponse(pdf,{
-      status:200,
-      headers:{
-        "Content-Type":"application/pdf",
-        "Content-Disposition":
-          'attachment; filename="mars-all-submissions.pdf"',
-        "Cache-Control":"no-store"
-      }
-    });
+    const periodId=currentPeriodId();
+    const filePath=path.join(periodPdfDir(periodId),"all-submissions.pdf");
+    return streamPdf(filePath,"mars-"+periodId+"-all-submissions.pdf",true);
   }catch(error){
     console.error("Admin all submissions PDF GET error:",error);
 
@@ -45,3 +29,7 @@ export async function GET(){
     );
   }
 }
+
+export const GET=periodRoute("admin",false,handleGET);
+
+export const dynamic="force-dynamic";

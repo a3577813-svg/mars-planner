@@ -1,8 +1,9 @@
+import {periodRoute} from "../../../lib/period-server";
 import {NextResponse} from "next/server";
 import {db} from "../../../lib/db";
 import {getCurrentAdmin} from "../../../lib/admin-session";
 
-export async function GET(request:Request){
+async function handleGET(request:Request){
   try{
     const admin=await getCurrentAdmin();
 
@@ -43,7 +44,7 @@ export async function GET(request:Request){
     const entriesResult=await db.query(
       `SELECT field_key,value,updated_at
        FROM planner_entries
-       WHERE student_id=$1 AND planner_type=$2
+       WHERE period_id=mars_request_period() AND student_id=$1 AND planner_type=$2
        ORDER BY field_key`,
       [student.student_id,student.planner_type]
     );
@@ -61,3 +62,7 @@ export async function GET(request:Request){
     );
   }
 }
+
+export const GET=periodRoute("admin",false,handleGET);
+
+export const dynamic="force-dynamic";

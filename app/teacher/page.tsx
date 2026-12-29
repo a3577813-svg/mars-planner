@@ -1,4 +1,5 @@
 "use client";
+import {periodFetch} from "../lib/period-client";
 
 import StaffLogout from "../components/StaffLogout";
 import Link from "next/link";
@@ -10,7 +11,7 @@ type Student={id:string;plannerType:"middle"|"senior";level:string;total:number;
 export default function TeacherPage(){
  const[students,setStudents]=useState<Student[]>([]);
  const[filter,setFilter]=useState<"all"|"middle"|"senior">("all");
- const refresh=async()=>{const r=await fetch("/api/staff/students",{cache:"no-store"});const data=await r.json();if(data.ok)setStudents(data.students||[]);};
+ const refresh=async()=>{const r=await periodFetch("/api/staff/students",{cache:"no-store"});const data=await r.json();if(data.ok)setStudents(data.students||[]);};
  useEffect(()=>{refresh();},[]);
  const visible=useMemo(()=>students.filter(s=>filter==="all"||s.plannerType===filter),[students,filter]);
  const average=visible.length?Math.round(visible.reduce((sum,s)=>sum+s.progress,0)/visible.length):0;

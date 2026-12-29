@@ -1,5 +1,7 @@
 "use client";
 
+import {periodFetch,roleKind} from "../lib/period-client";
+import {cacheAttachment} from "../lib/planner-client";
 import {useEffect,useRef,useState} from "react";
 
 type Props={
@@ -28,7 +30,8 @@ async function resizeImage(file:File):Promise<string>{
 }
 
 export default function PlannerAttachment({id,title="Фото, изображение или рисунок",allowDrawing=true}:Props){
-  const readOnly=typeof window!=="undefined"&&["teacher","methodist"].includes(new URLSearchParams(window.location.search).get("mode")||"");
+  const [loadState,setLoadState]=useState<"loading"|"ready"|"error">("loading");
+  const readOnly=loadState!=="ready"||roleKind()!=="student"||(typeof window!=="undefined"&&new URLSearchParams(location.search).get("pdf")==="1");
   const[image,setImage]=useState("");
   const[caption,setCaption]=useState("");
   const[error,setError]=useState("");
@@ -37,90 +40,52 @@ export default function PlannerAttachment({id,title="Фото, изображе�
   const canvasRef=useRef<HTMLCanvasElement>(null);
   const drawingRef=useRef(false);
 
-  const saveToServer=async(imageData:string,nextCaption:string)=>{
+  const queue=useRef<Promise<void>>(Promise.resolve());
+  const saveToServer=(imageData:string,nextCaption:string)=>{
     if(readOnly)return;
-    try{
-      await fetch("/api/planner/attachment",{
-        method:"PUT",
-        credentials:"include",
-        headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({
-          attachmentKey:id,
-          imageData,
-          caption:nextCaption
-        })
-      });
-    }catch(error){
-      console.error("Attachment server save error:",error);
-    }
+    const task=async()=>{
+      try{
+        const response=await periodFetch("/api/planner/attachment",{
+          method:"PUT",headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({attachmentKey:id,imageData,caption:nextCaption})
+        });
+        if(!response.ok)throw new Error("Сохранение отклонено");
+        cacheAttachment(id,imageData,nextCaption);
+      }catch{setError("Изменения не сохранены. Проверьте соединение и учебный период.")}
+    };
+    queue.current=queue.current.then(task,task);
   };
 
   useEffect(()=>{
     let cancelled=false;
-
+    setLoadState("loading");
+    setImage("");setCaption("");
     const load=async()=>{
-      const localImage=localStorage.getItem(storageKey(id,"image"))||"";
-      const localCaption=localStorage.getItem(storageKey(id,"caption"))||"";
-
       try{
-        const response=await fetch(
-          `/api/planner/attachment?key=${encodeURIComponent(id)}`,
-          {credentials:"include",cache:"no-store"}
-        );
-
+        const params=new URLSearchParams({key:id});
+        if(roleKind()==="staff")params.set("student",new URLSearchParams(location.search).get("student")||"");
+        const response=await periodFetch("/api/planner/attachment?"+params.toString());
         const data=await response.json();
-
+        if(!response.ok||!data.ok)throw new Error("Load failed");
         if(cancelled)return;
-
-        if(response.ok&&data.ok&&data.attachment){
-          const serverImage=data.attachment.image_data||"";
-          const serverCaption=data.attachment.caption||"";
-
-          setImage(serverImage);
-          setCaption(serverCaption);
-
-          if(serverImage)localStorage.setItem(storageKey(id,"image"),serverImage);
-          if(serverCaption)localStorage.setItem(storageKey(id,"caption"),serverCaption);
-
-          return;
-        }
-      }catch(error){
-        console.error("Attachment server load error:",error);
-      }
-
-      if(cancelled)return;
-
-      setImage(localImage);
-      setCaption(localCaption);
-
-      if(localImage||localCaption){
-        void saveToServer(localImage,localCaption);
+        const serverImage=data.attachment?.image_data||"",serverCaption=data.attachment?.caption||"";
+        setImage(serverImage);setCaption(serverCaption);cacheAttachment(id,serverImage,serverCaption);
+        setLoadState("ready");
+      }catch{
+        if(!cancelled){setLoadState("error");setError("Не удалось загрузить вложение. Обновите страницу.")}
       }
     };
-
     void load();
-
     return()=>{cancelled=true};
   },[id]);
 
   const saveImage=(value:string)=>{
     if(readOnly)return;
-    setImage(value);
-
-    if(value){
-      localStorage.setItem(storageKey(id,"image"),value);
-    }else{
-      localStorage.removeItem(storageKey(id,"image"));
-    }
-
-    void saveToServer(value,caption);
+    setImage(value);saveToServer(value,caption);
   };
-
   const saveCaption=(value:string)=>{
     if(readOnly)return;
-    setCaption(value);
-    localStorage.setItem(storageKey(id,"caption"),value);
-    void saveToServer(image,value);
+    setCaption(value);saveToServer(image,value);
   };
 
   const onFile=async(file?:File)=>{
@@ -155,7 +120,7 @@ export default function PlannerAttachment({id,title="Фото, изображе�
   const clearDrawing=()=>{if(readOnly)return;const canvas=canvasRef.current;if(!canvas)return;const ctx=canvas.getContext("2d");if(!ctx)return;ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle="#fffdf8";ctx.fillRect(0,0,canvas.width,canvas.height);ctx.restore()};
   const saveDrawing=()=>{if(readOnly)return;const canvas=canvasRef.current;if(!canvas)return;saveImage(canvas.toDataURL("image/png"));setDrawingOpen(false)};
 
-  return <section className={`plannerAttachment${dragging?" isDragging":""}`} data-pdf-attachment="true" onDragEnter={e=>{e.preventDefault();setDragging(true)}} onDragOver={e=>e.preventDefault()} onDragLeave={e=>{if(e.currentTarget===e.target)setDragging(false)}} onDrop={onDrop}>
+  return <section className={`plannerAttachment${dragging?" isDragging":""}`} data-pdf-attachment="true" data-mars-attachment-state={loadState} onDragEnter={e=>{e.preventDefault();setDragging(true)}} onDragOver={e=>e.preventDefault()} onDragLeave={e=>{if(e.currentTarget===e.target)setDragging(false)}} onDrop={onDrop}>
     <div className="attachmentHead"><div><b>{title}</b><small>Изображение и подпись будут включены в будущий PDF-экспорт.</small></div></div>
     {!image?<div className="attachmentEmpty">
       {!readOnly&&<label className="attachmentButton">＋ Добавить фото или изображение<input type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>onFile(e.target.files?.[0])}/></label>}

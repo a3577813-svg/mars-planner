@@ -1,3 +1,5 @@
+import {streamPdf} from "../../../lib/period-pdf";
+import {periodRoute,currentPeriodId} from "../../../lib/period-server";
 import fs from "fs";
 import {NextResponse} from "next/server";
 import {db} from "../../../lib/db";
@@ -5,7 +7,7 @@ import {getCurrentStudent} from "../../../lib/session";
 
 export const runtime="nodejs";
 
-export async function GET(){
+async function handleGET(){
   try{
     const student=await getCurrentStudent();
 
@@ -19,7 +21,7 @@ export async function GET(){
     const result=await db.query(
       `SELECT status,pdf_path
        FROM planner_submissions
-       WHERE student_id=$1
+       WHERE period_id=mars_request_period() AND student_id=$1
          AND planner_type=$2
        LIMIT 1`,
       [student.student_id,student.planner_type]
@@ -57,18 +59,7 @@ export async function GET(){
       );
     }
 
-    const pdf=fs.readFileSync(filePath);
-    const fileName=
-      `${student.student_id}-${student.planner_type}-final.pdf`;
-
-    return new NextResponse(pdf,{
-      status:200,
-      headers:{
-        "Content-Type":"application/pdf",
-        "Content-Disposition":`inline; filename="${fileName}"`,
-        "Cache-Control":"no-store"
-      }
-    });
+    return streamPdf(filePath,student.student_id+"-"+student.planner_type+"-"+currentPeriodId()+".pdf");
   }catch(error){
     console.error("Planner PDF GET error:",error);
 
@@ -78,3 +69,7 @@ export async function GET(){
     );
   }
 }
+
+export const GET=periodRoute("student",false,handleGET);
+
+export const dynamic="force-dynamic";

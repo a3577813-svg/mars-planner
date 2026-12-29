@@ -1,4 +1,5 @@
 "use client";
+import {periodFetch} from "../lib/period-client";
 
 import Link from "next/link";
 import {useEffect,useMemo,useState} from "react";
@@ -46,7 +47,7 @@ export default function AdminPage(){
  const[staffError,setStaffError]=useState("");
 
  useEffect(()=>{
-   fetch("/api/admin/students",{credentials:"include",cache:"no-store"})
+   periodFetch("/api/admin/students",{credentials:"include",cache:"no-store"})
      .then(async response=>{
        const data=await response.json();
        if(!response.ok||!data.ok)throw new Error(data.error||"Ошибка загрузки");
@@ -57,7 +58,7 @@ export default function AdminPage(){
  },[]);
 
  useEffect(()=>{
-   fetch("/api/admin/staff",{credentials:"include",cache:"no-store"})
+   periodFetch("/api/admin/staff",{credentials:"include",cache:"no-store"})
      .then(async response=>{
        const data=await response.json();
        if(!response.ok||!data.ok)throw new Error(data.error||"Ошибка загрузки сотрудников");
@@ -100,7 +101,7 @@ export default function AdminPage(){
    setCreating(true);
 
    try{
-     const response=await fetch("/api/admin/students",{
+     const response=await periodFetch("/api/admin/students",{
        method:"POST",
        credentials:"include",
        headers:{"Content-Type":"application/json"},
@@ -152,7 +153,7 @@ export default function AdminPage(){
    setStaffCreating(true);
 
    try{
-     const response=await fetch("/api/admin/staff",{
+     const response=await periodFetch("/api/admin/staff",{
        method:"POST",
        credentials:"include",
        headers:{"Content-Type":"application/json"},
@@ -185,7 +186,7 @@ export default function AdminPage(){
    setStaffError("");
 
    try{
-     const response=await fetch("/api/admin/staff",{
+     const response=await periodFetch("/api/admin/staff",{
        method:"PATCH",
        credentials:"include",
        headers:{"Content-Type":"application/json"},

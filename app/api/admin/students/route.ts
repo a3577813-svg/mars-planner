@@ -1,9 +1,10 @@
+import {periodRoute} from "../../../lib/period-server";
 import {NextResponse} from "next/server";
 import bcrypt from "bcryptjs";
 import {db} from "../../../lib/db";
 import {getCurrentAdmin} from "../../../lib/admin-session";
 
-export async function GET(){
+async function handleGET(){
   try{
     const admin=await getCurrentAdmin();
     if(!admin){
@@ -26,10 +27,10 @@ export async function GET(){
         s.pdf_path
       FROM users u
       LEFT JOIN planner_entries p
-        ON p.student_id=u.student_id
+        ON p.period_id=mars_request_period() AND p.student_id=u.student_id
        AND p.planner_type=u.planner_type
       LEFT JOIN planner_submissions s
-        ON s.student_id=u.student_id
+        ON s.period_id=mars_request_period() AND s.student_id=u.student_id
        AND s.planner_type=u.planner_type
       GROUP BY
         u.student_id,
@@ -56,7 +57,7 @@ export async function GET(){
   }
 }
 
-export async function POST(request:Request){
+async function handlePOST(request:Request){
   try{
     const admin=await getCurrentAdmin();
 
@@ -117,6 +118,8 @@ export async function POST(request:Request){
       [studentIdClean,passwordHash,plannerType]
     );
 
+    await db.query("INSERT INTO planner_period_students(period_id,student_id,planner_type,display_name,is_active) SELECT mars_request_period(),student_id,planner_type,display_name,is_active FROM users WHERE student_id=$1",[studentIdClean]);
+    await db.query("INSERT INTO student_planner_access(student_id,allowed_pages,updated_at) SELECT $1,COALESCE(array_agg(page_number ORDER BY page_number),ARRAY[]::integer[]),NOW() FROM spread_assignments WHERE period_id=mars_request_period() AND audience=$2 AND visible",[studentIdClean,plannerType]);
     return NextResponse.json(
       {ok:true,student:result.rows[0]},
       {status:201}
@@ -130,3 +133,9 @@ export async function POST(request:Request){
   }
 }
 
+
+export const GET=periodRoute("admin",false,handleGET);
+
+export const POST=periodRoute("admin",true,handlePOST);
+
+export const dynamic="force-dynamic";

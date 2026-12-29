@@ -1,4 +1,5 @@
 "use client";
+import {periodFetch} from "../lib/period-client";
 
 import StaffLogout from "../components/StaffLogout";
 import {useEffect,useMemo,useState} from "react";
@@ -37,7 +38,7 @@ export default function MethodistPage(){
 
   const refresh=async()=>{
     try{
-      const response=await fetch("/api/methodist/overview",{credentials:"include",cache:"no-store"});
+      const response=await periodFetch("/api/methodist/overview",{credentials:"include",cache:"no-store"});
       if(response.status===401){
         window.location.href="/";
         return;

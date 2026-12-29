@@ -1,11 +1,12 @@
 "use client";
+import {usePlannerField,readPlannerValue,writePlannerValue} from "../lib/planner-client";
 
 import {useEffect,useState} from "react";
 import {usePlannerPageAccess} from "../lib/use-planner-page-access";
 import {seniorPageHrefWithParams,seniorReturnHref} from "../lib/senior-planner-map";
 
 type FieldProps={id:string;label:string;rows?:number};
-function useStored(id:string){const[v,setV]=useState("");useEffect(()=>{const load=()=>setV(localStorage.getItem(`mars-book-${id}`)||"");load();window.addEventListener("mars-server-data-loaded",load);const t=setTimeout(load,500);return()=>{clearTimeout(t);window.removeEventListener("mars-server-data-loaded",load)}},[id]);useEffect(()=>{const t=setTimeout(()=>localStorage.getItem(`mars-book-${id}`)!==v&&localStorage.setItem(`mars-book-${id}`,v),180);return()=>clearTimeout(t)},[id,v]);return[v,setV] as const}
+function useStored(id:string){return usePlannerField(`mars-book-${id}`)}
 function Field({id,label,rows=3}:FieldProps){const[v,setV]=useStored(id);return <label className="field"><b>{label}</b><textarea rows={rows} value={v} onChange={e=>setV(e.target.value)}/></label>}
 function Checks({id,items}:{id:string;items:string[]}){const[v,setV]=useStored(id),a=v?v.split("||"):[];return <div className="checks">{items.map(x=><label key={x}><input type="checkbox" checked={a.includes(x)} onChange={()=>setV(a.includes(x)?a.filter(y=>y!==x).join("||"):[...a,x].join("||"))}/><span>{x}</span></label>)}</div>}
 function Note({kind="tip",title,text}:{kind?:string;title?:string;text:string}){return <aside className={`compactNote ${kind}`}>{title&&<b>{title}</b>}<p>{text}</p></aside>}
@@ -18,7 +19,7 @@ function Spread23(){return <Pages n={23} left={<><p className="eyebrow">МОЁ �
 function Spread24(){const structure=["Короткое вступление (10–15 сек): Кто я + цитата","Почему выбрал(а) эту цитату (20–30 сек)","Смысловой разбор (40–50 сек)","Моя зона согласия (30–40 сек)","Моя зона несогласия (30–40 сек)","Моя личная история (40–50 сек)","Моя переформулировка цитаты (10–20 сек)","Финальная мысль (10 сек)"];return <Pages n={24} left={<><p className="eyebrow">МОЁ ВИДЕО И ЦИТАТА</p><h1>Шаг 7. Как я переформулирую цитату по-своему</h1><p>Сделай её «про себя».</p><Field id="p24-ownquote" label="👉 Мой вариант цитаты:" rows={7}/><h1>Шаг 8. Собери текст видео (3 минуты)</h1><p>Структура для уверенного выступления:</p><ol>{structure.map(x=><li key={x}>{x}</li>)}</ol></>} right={<><h1>Шаг 9. Как записать видео хорошо</h1><Checks id="p24-tips" items={["говори спокойно","делай паузы","улыбайся","снимай при хорошем свете","не читай — рассказывай","представляй, что говоришь другу"]}/><Field id="p24-script" label="👉 Мой текст:" rows={18}/><Field id="p24-notes" label="Заметки" rows={7}/></>}/>}
 
 const spreads=[Spread22,Spread23,Spread24];
-export default function BookNext4(){const[page,setPage]=useState(22);useEffect(()=>{const raw=Number(new URLSearchParams(location.search).get("page")||22);setPage(Math.min(24,Math.max(22,raw)))},[]);useEffect(()=>{const p=new URLSearchParams(location.search);p.set("page",String(page));history.replaceState(null,"",`${location.pathname}?${p.toString()}`);localStorage.setItem("mars-book-current-page",String(page));window.scrollTo({top:0,behavior:"smooth"})},[page]);const {accessChecked,hasPageAccess}=usePlannerPageAccess(
+export default function BookNext4(){const[page,setPage]=useState(22);useEffect(()=>{const raw=Number(new URLSearchParams(location.search).get("page")||22);setPage(Math.min(24,Math.max(22,raw)))},[]);useEffect(()=>{const p=new URLSearchParams(location.search);p.set("page",String(page));history.replaceState(null,"",`${location.pathname}?${p.toString()}`);writePlannerValue("mars-book-current-page",String(page));window.scrollTo({top:0,behavior:"smooth"})},[page]);const {accessChecked,hasPageAccess}=usePlannerPageAccess(
   page,
   typeof window!=="undefined"&&new URLSearchParams(window.location.search).get("senior")==="1"?"senior":"middle",
   typeof window==="undefined"||!["admin-edit","teacher","methodist"].includes(new URLSearchParams(window.location.search).get("mode")||"")

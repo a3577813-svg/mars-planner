@@ -5,6 +5,8 @@ import {promisify} from "util";
 import puppeteer from "puppeteer-core";
 import {PDFDocument} from "pdf-lib";
 import {db} from "./db";
+import {periodJob} from "./period-server";
+import {periodPdfDir} from "./period-pdf";
 
 const execFileAsync=promisify(execFile);
 
@@ -48,38 +50,42 @@ export async function generatePlannerPdf({
   studentId,
   plannerType,
   password,
-  sessionToken
+  sessionToken,periodId
 }:{
   studentId:string;
   plannerType:PlannerType;
   password?:string;
   sessionToken?:string;
+  periodId:string;
 }){
-  const accessResult=await db.query(
+  const accessResult=await periodJob(periodId,()=>db.query(
     `SELECT allowed_pages
      FROM student_planner_access
-     WHERE student_id=$1
+     WHERE period_id=mars_request_period() AND student_id=$1
      LIMIT 1`,
     [studentId]
-  );
+  ));
 
   const maxPage=plannerType==="senior"?45:38;
 
   const allowedPages:number[]=accessResult.rows[0]?.allowed_pages
     ??Array.from({length:maxPage},(_,i)=>i+1);
 
-  const outDir="/opt/mars-planner/storage/submissions";
+  if(!allowedPages.length)throw new Error("Нет доступных разворотов для PDF");
+  const outDir=periodPdfDir(periodId);
+  const origin=process.env.MARS_PDF_ORIGIN||"https://planner.nastianet.ru";
   fs.mkdirSync(outDir,{recursive:true});
 
-  const finalName=`${studentId}-${plannerType}-final.pdf`;
+  const safeStudent=encodeURIComponent(studentId);
+  const finalName=`${safeStudent}-${plannerType}-final.pdf`;
   const finalPath=path.join(outDir,finalName);
 
-  const tempDir=path.join(outDir,`${studentId}-${plannerType}-parts`);
+  const tempDir=path.join(outDir,`${safeStudent}-${plannerType}-parts`);
   fs.rmSync(tempDir,{recursive:true,force:true});
   fs.mkdirSync(tempDir,{recursive:true});
 
   const browser=await puppeteer.launch({
-    executablePath:"/usr/bin/chromium-browser",
+    executablePath:process.env.MARS_CHROMIUM_PATH||"/usr/bin/chromium-browser",
     headless:true,
     args:[
       "--no-sandbox",
@@ -92,7 +98,7 @@ export async function generatePlannerPdf({
     const page=await browser.newPage();
 
     const pdfAccessSecret=fs.readFileSync(
-      "/root/mars_pdf_access_secret",
+      process.env.MARS_PDF_SECRET_FILE||"/root/mars_pdf_access_secret",
       "utf8"
     ).trim();
 
@@ -107,7 +113,7 @@ export async function generatePlannerPdf({
     });
 
     await page.goto(
-      "https://planner.nastianet.ru",
+      origin,
       {waitUntil:"networkidle0"}
     );
 
@@ -115,10 +121,10 @@ export async function generatePlannerPdf({
       await page.setCookie({
         name:"mars_session",
         value:sessionToken,
-        domain:"planner.nastianet.ru",
+        url:origin,
         path:"/",
         httpOnly:true,
-        secure:true,
+        secure:origin.startsWith("https:"),
         sameSite:"Lax"
       });
     }else{
@@ -154,11 +160,13 @@ export async function generatePlannerPdf({
     },{studentId,plannerType});
 
     for(const n of allowedPages){
-      const url=`https://planner.nastianet.ru${pageUrl(plannerType,n)}`;
+      const url=`${origin}${pageUrl(plannerType,n)}`;
 
       await page.goto(url,{waitUntil:"networkidle0"});
       await page.emulateMediaType("print");
 
+      await page.waitForFunction(()=>document.documentElement.dataset.marsPlannerReady==="1",{timeout:30000});
+      await page.waitForFunction(()=>Array.from(document.querySelectorAll("[data-mars-attachment-state]")).every(el=>el.getAttribute("data-mars-attachment-state")==="ready"),{timeout:30000});
       const current=page.url();
 
       if(!current.includes(new URL(url).pathname)){
@@ -208,7 +216,7 @@ export async function generatePlannerPdf({
 
   const uncompressedPath=path.join(
     outDir,
-    `${studentId}-${plannerType}-uncompressed.pdf`
+    `${safeStudent}-${plannerType}-uncompressed.pdf`
   );
 
   fs.writeFileSync(uncompressedPath,mergedBytes);
@@ -220,10 +228,11 @@ export async function generatePlannerPdf({
     "-dNOPAUSE",
     "-dQUIET",
     "-dBATCH",
-    `-sOutputFile=${finalPath}`,
+    `-sOutputFile=${finalPath}.new`,
     uncompressedPath
   ]);
 
+  fs.renameSync(finalPath+".new",finalPath);
   fs.rmSync(uncompressedPath,{force:true});
 
   return {

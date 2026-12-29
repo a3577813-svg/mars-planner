@@ -1,4 +1,5 @@
 "use client";
+import {periodFetch} from "../lib/period-client";
 
 import {useEffect} from "react";
 
@@ -56,7 +57,7 @@ export default function AdminSpreadTextEditor(){
    let serverOverrides:Record<string,string>={};
 
    try{
-    const response=await fetch(apiUrl,{
+    const response=await periodFetch(apiUrl,{
      method:"GET",
      credentials:"include",
      cache:"no-store"
@@ -155,7 +156,7 @@ export default function AdminSpreadTextEditor(){
      }));
 
      try{
-      const response=await fetch("/api/spread-text/overrides",{
+      const response=await periodFetch("/api/spread-text/overrides",{
        method:"PUT",
        credentials:"include",
        headers:{"Content-Type":"application/json"},
@@ -188,7 +189,7 @@ export default function AdminSpreadTextEditor(){
      button.textContent="Возвращаю...";
 
      try{
-      const response=await fetch("/api/spread-text/overrides",{
+      const response=await periodFetch("/api/spread-text/overrides",{
        method:"DELETE",
        credentials:"include",
        headers:{"Content-Type":"application/json"},

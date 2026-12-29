@@ -1,4 +1,5 @@
 "use client";
+import {periodFetch} from "../../lib/period-client";
 
 import Link from "next/link";
 import {useEffect,useMemo,useState} from "react";
@@ -132,7 +133,7 @@ export default function AdminStudentPage(){
   useEffect(()=>{
     const id=new URLSearchParams(location.search).get("id")||"";
 
-    fetch(`/api/admin/student?id=${encodeURIComponent(id)}`,{
+    periodFetch(`/api/admin/student?id=${encodeURIComponent(id)}`,{
       credentials:"include",
       cache:"no-store"
     })
@@ -145,7 +146,7 @@ export default function AdminStudentPage(){
       .catch(error=>setError(error.message||"Ошибка загрузки"))
       .finally(()=>setLoading(false));
 
-    fetch(`/api/admin/student-staff?id=${encodeURIComponent(id)}`,{
+    periodFetch(`/api/admin/student-staff?id=${encodeURIComponent(id)}`,{
       credentials:"include",
       cache:"no-store"
     })
@@ -157,7 +158,7 @@ export default function AdminStudentPage(){
       .catch(error=>setStaffError(error.message||"Ошибка загрузки сотрудников"))
       .finally(()=>setStaffLoading(false));
 
-    fetch(`/api/admin/student-access?id=${encodeURIComponent(id)}`,{
+    periodFetch(`/api/admin/student-access?id=${encodeURIComponent(id)}`,{
       credentials:"include",
       cache:"no-store"
     })
@@ -207,7 +208,7 @@ export default function AdminStudentPage(){
     setPasswordSaving(true);
 
     try{
-      const response=await fetch("/api/admin/student-password",{
+      const response=await periodFetch("/api/admin/student-password",{
         method:"PUT",
         credentials:"include",
         headers:{"Content-Type":"application/json"},
@@ -241,7 +242,7 @@ export default function AdminStudentPage(){
     setStaffError("");
 
     try{
-      const response=await fetch("/api/admin/student-staff",{
+      const response=await periodFetch("/api/admin/student-staff",{
         method:"PUT",
         credentials:"include",
         headers:{"Content-Type":"application/json"},
@@ -274,7 +275,7 @@ export default function AdminStudentPage(){
     setAccessError("");
 
     try{
-      const response=await fetch("/api/admin/student-access",{
+      const response=await periodFetch("/api/admin/student-access",{
         method:"PUT",
         credentials:"include",
         headers:{"Content-Type":"application/json"},

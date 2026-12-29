@@ -1,4 +1,5 @@
 "use client";
+import {periodFetch} from "../lib/period-client";
 
 import {useEffect,useMemo,useState} from "react";
 
@@ -32,14 +33,14 @@ function summary(today:Date,events:EventItem[]){
 
 export default function DashboardCalendar(){
  const[open,setOpen]=useState(false);
- const[events,setEvents]=useState<EventItem[]>(defaultEvents);
+ const[events,setEvents]=useState<EventItem[]>([]);
  const groups=useMemo(()=>Array.from(new Set(events.map(e=>monthKey(e.start)))).map(key=>({key,items:events.filter(e=>monthKey(e.start)===key)})),[events]);
 
  useEffect(()=>{
-  fetch("/api/calendar",{credentials:"include",cache:"no-store"})
+  periodFetch("/api/calendar",{credentials:"include",cache:"no-store"})
    .then(r=>r.json())
    .then(data=>{
-    if(data?.ok&&Array.isArray(data.events)&&data.events.length){
+    if(data?.ok&&Array.isArray(data.events)){
      setEvents(data.events);
     }
    })

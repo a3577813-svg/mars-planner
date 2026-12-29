@@ -1,4 +1,6 @@
 "use client";
+import {periodFetch} from "../lib/period-client";
+import {readPlannerValue,writePlannerValue,plannerKeys} from "../lib/planner-client";
 
 import {useEffect,useMemo,useState} from "react";
 import CabinetShell from "../components/cabinet/CabinetShell";
@@ -19,9 +21,9 @@ export default function SeniorPlanner(){
  useEffect(()=>{
   let active=true;
   Promise.all([
-   fetch("/api/planner",{credentials:"include",cache:"no-store"}).then(r=>r.json()),
-   fetch("/api/student/access",{credentials:"include",cache:"no-store"}).then(r=>r.json()),
-   fetch("/api/spread-assignments?audience=senior",{credentials:"include",cache:"no-store"}).then(r=>r.json())
+   periodFetch("/api/planner",{credentials:"include",cache:"no-store"}).then(r=>r.json()),
+   periodFetch("/api/student/access",{credentials:"include",cache:"no-store"}).then(r=>r.json()),
+   periodFetch("/api/spread-assignments?audience=senior",{credentials:"include",cache:"no-store"}).then(r=>r.json())
   ]).then(([planner,access,spread])=>{
    if(!active)return;
    if(planner?.ok&&Array.isArray(planner.entries))setEntries(planner.entries);
@@ -53,9 +55,9 @@ export default function SeniorPlanner(){
      <div><strong>{progressCount}</strong><span>В работе</span></div>
      <div><strong>{futureCount}</strong><span>Откроется позже</span></div>
     </section>
-    {currentItem&&<section className="currentSpread"><div><span>СЕЙЧАС В ФОКУСЕ</span><h2>{currentItem.n}. {currentItem.title}</h2><p>{pageStatuses[currentItem.n]==="progress"?"Ты уже начал этот разворот. Продолжи с того места, где остановился.":"Следующий доступный шаг твоего маршрута."}</p></div><a href={seniorHref(currentItem)} onClick={()=>localStorage.setItem("mars-senior-current-page",String(currentItem.n))}>Открыть разворот →</a></section>}
+    {currentItem&&<section className="currentSpread"><div><span>СЕЙЧАС В ФОКУСЕ</span><h2>{currentItem.n}. {currentItem.title}</h2><p>{pageStatuses[currentItem.n]==="progress"?"Ты уже начал этот разворот. Продолжи с того места, где остановился.":"Следующий доступный шаг твоего маршрута."}</p></div><a href={seniorHref(currentItem)} onClick={()=>writePlannerValue("mars-senior-current-page",String(currentItem.n))}>Открыть разворот →</a></section>}
     <section className="allSpreads"><div className="plannerSectionHead"><div><span>▣</span><h2>Все развороты</h2></div><small>{visibleItems.length} доступно</small></div>
-     <div className="spreadGrid">{visibleItems.map(item=>{const status=pageStatuses[item.n];const future=isFutureAssignment(assignments.find(value=>value.page===item.n));return <a key={item.n} href={seniorHref(item)} onClick={()=>localStorage.setItem("mars-senior-current-page",String(item.n))} className={`spreadCard ${status} ${future?"future":""}`}><div className="spreadNumber">{item.n}</div><h3>{item.title}</h3><div className="spreadMeta"><span>{status==="done"?"✓ Завершено":status==="progress"?"● В работе":future?"◷ Откроется позже":"○ Впереди"}</span><b>→</b></div></a>})}</div>
+     <div className="spreadGrid">{visibleItems.map(item=>{const status=pageStatuses[item.n];const future=isFutureAssignment(assignments.find(value=>value.page===item.n));return <a key={item.n} href={seniorHref(item)} onClick={()=>writePlannerValue("mars-senior-current-page",String(item.n))} className={`spreadCard ${status} ${future?"future":""}`}><div className="spreadNumber">{item.n}</div><h3>{item.title}</h3><div className="spreadMeta"><span>{status==="done"?"✓ Завершено":status==="progress"?"● В работе":future?"◷ Откроется позже":"○ Впереди"}</span><b>→</b></div></a>})}</div>
     </section>
    </>}
   </div>

@@ -1,4 +1,5 @@
 "use client";
+import {readPlannerValue,writePlannerValue,plannerReadOnly} from "../lib/planner-client";
 
 import {useEffect} from "react";
 import {seniorPageHrefWithParams,seniorReturnHref} from "../lib/senior-planner-map";
@@ -63,11 +64,12 @@ export default function CustomCheckboxFields(){
         input.placeholder=/\bother\b/i.test(text)?"Write your option":"Впиши свой вариант";
         input.setAttribute("aria-label",/\bother\b/i.test(text)?`${text}: your answer`:`${text}: свой ответ`);
         const storageKey=keyFor(label,index,text);
-        input.value=localStorage.getItem(storageKey)||"";
+        input.value=readPlannerValue(storageKey)||"";
+        input.dataset.plannerFieldKey=storageKey;
 
         const sync=()=>{
-          input.disabled=!option.checked;
-          if(option.checked)requestAnimationFrame(()=>input.focus());
+          input.disabled=!option.checked||plannerReadOnly();
+          if(!input.disabled)requestAnimationFrame(()=>input.focus());
         };
 
         option.addEventListener("change",sync);
@@ -77,7 +79,7 @@ export default function CustomCheckboxFields(){
             if(radio!==option)radio.addEventListener("change",sync);
           });
         }
-        input.addEventListener("input",()=>localStorage.setItem(storageKey,input.value));
+        input.addEventListener("input",()=>writePlannerValue(storageKey,input.value));
         input.addEventListener("click",event=>event.stopPropagation());
         input.addEventListener("pointerdown",event=>event.stopPropagation());
 
@@ -86,6 +88,14 @@ export default function CustomCheckboxFields(){
       });
     };
 
+    const refreshCustomOptions=()=>{
+      document.querySelectorAll<HTMLInputElement>("input[data-planner-field-key]").forEach(input=>{
+        input.value=readPlannerValue(input.dataset.plannerFieldKey||"")||"";
+        const option=input.closest("label")?.querySelector<HTMLInputElement>('input[type="checkbox"],input[type="radio"]');
+        input.disabled=!option?.checked||plannerReadOnly();
+      });
+    };
+    window.addEventListener("mars-server-data-loaded",refreshCustomOptions);
     const enhanceSpreadTwoScale=()=>{
       const params=new URLSearchParams(location.search);
       if(location.pathname!=="/book"||params.get("page")!=="2")return;
@@ -162,8 +172,8 @@ export default function CustomCheckboxFields(){
       event.preventDefault();
       event.stopPropagation();
       event.stopImmediatePropagation();
-      if(context.isSenior)localStorage.setItem("mars-senior-current-page",String(destination));
-      else localStorage.setItem("mars-book-current-page",String(destination));
+      if(context.isSenior)writePlannerValue("mars-senior-current-page",String(destination));
+      else writePlannerValue("mars-book-current-page",String(destination));
       location.href=context.isSenior?seniorHref(destination):juniorHref(destination);
     };
 
@@ -178,7 +188,7 @@ export default function CustomCheckboxFields(){
 //    observer.observe(document.body,{childList:true,subtree:true});
     document.addEventListener("click",handlePlannerNavigation,true);
     window.addEventListener("popstate",enhance);
-    return()=>{document.removeEventListener("click",handlePlannerNavigation,true);window.removeEventListener("popstate",enhance)};
+    return()=>{window.removeEventListener("mars-server-data-loaded",refreshCustomOptions);document.removeEventListener("click",handlePlannerNavigation,true);window.removeEventListener("popstate",enhance)};
   },[]);
 
   return <style jsx global>{`

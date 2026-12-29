@@ -1,4 +1,5 @@
 "use client";
+import {periodFetch} from "../lib/period-client";
 
 import {useEffect,useRef,useState} from "react";
 import type {PointerEvent as ReactPointerEvent} from "react";
@@ -51,7 +52,7 @@ export default function TutorSpreadReview(){
    const query=new URLSearchParams({page:String(c.page)});
    if(c.studentId)query.set("student",c.studentId);
 
-   fetch("/api/tutor/spread-review?"+query.toString(),{cache:"no-store"})
+   periodFetch("/api/tutor/spread-review?"+query.toString(),{cache:"no-store"})
     .then(r=>r.json())
     .then(data=>{
      if(c.mode==="teacher"){
@@ -89,7 +90,7 @@ export default function TutorSpreadReview(){
  if(!ready)return null;
  const save=async()=>{
   if(!studentId)return;
-  const response=await fetch("/api/tutor/spread-review",{
+  const response=await periodFetch("/api/tutor/spread-review",{
    method:"PUT",
    headers:{"Content-Type":"application/json"},
    body:JSON.stringify({student:studentId,page,status,comment})
