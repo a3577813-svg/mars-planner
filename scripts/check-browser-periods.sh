@@ -5,6 +5,7 @@ umask 077
 app=/opt/mars-planner
 commit="${1:-}"
 db="${2:-}"
+reuse="${3:-}"
 [[ $EUID -eq 0 ]] || { echo "Run from root console"; exit 1; }
 [[ "$commit" =~ ^[0-9a-f]{40}$ && "$db" =~ ^mars_planner_periods_test_[0-9]{8}_[0-9]{6}$ ]] || { echo "Refusing: expected pinned commit and isolated DB name"; exit 1; }
 git -C "$app" cat-file -e "$commit^{commit}"
@@ -15,13 +16,29 @@ command -v gs >/dev/null
 if [[ -n "$(ss -H -ltn 'sport = :3107')" ]]; then echo "Test port 3107 already occupied; stopped"; exit 1; fi
 mem="$(awk '/MemAvailable:/ {print $2}' /proc/meminfo)"
 disk="$(df -Pk /var/tmp | awk 'NR==2 {print $4}')"
-if ((mem<2000000 || disk<5000000)); then echo "Not enough available RAM or disk for safe isolated build; stopped"; exit 1; fi
+if [[ -n "$reuse" ]]; then
+  if ((mem<1200000 || disk<1000000)); then echo "Not enough available RAM or disk for isolated browser test; stopped"; exit 1; fi
+else
+  if ((mem<2000000 || disk<5000000)); then echo "Not enough available RAM or disk for safe isolated build; stopped"; exit 1; fi
+fi
 active="$(runuser -u postgres -- psql -X -At -v ON_ERROR_STOP=1 -d "$db" -c 'SELECT active_period_id FROM planner_period_state WHERE singleton;')"
 [[ "$active" = 2026-2027-s2 ]] || { echo "Expected restored test database in semester 2; stopped"; exit 1; }
+if [[ -n "$reuse" ]]; then
+  [[ "$reuse" =~ ^/var/tmp/mars-browser-check\.[A-Za-z0-9]+$ && -d "$reuse" && "$(realpath "$reuse")" = "$reuse" && "$(stat -c '%U' "$reuse")" = postgres ]] || { echo "Invalid existing isolated build directory"; exit 1; }
+  work="$reuse"
+  [[ -s "$work/.next/BUILD_ID" && -s "$work/pdf-secret" && -d "$work/submissions" && -d "$work/node_modules" ]] || { echo "Existing isolated build is incomplete"; exit 1; }
+  # The latest fix changes only the test launcher. Reuse an identical app
+  # and runner from a completed isolated build, checking tracked file hashes.
+  while IFS= read -r -d '' item; do
+    meta="${item%%$'\t'*}"
+    file="${item#*$'\t'}"
+    sha="${meta##* }"
+    [[ -f "$work/$file" && "$(git -C "$app" hash-object --no-filters "$work/$file")" = "$sha" ]] || { echo "Existing isolated source mismatch: $file"; exit 1; }
+  done < <(git -C "$app" ls-tree -rz "$commit" -- app public middleware.ts package.json package-lock.json scripts/tests/browser-periods.cjs)
+  echo "EXISTING_TEST_BUILD_VERIFIED"
+else
 work="$(mktemp -d /var/tmp/mars-browser-check.XXXXXXXX)"
 chmod 700 "$work"
-echo "TEST DATABASE: $db"
-echo "ISOLATED CODE AND PDF: $work"
 git -C "$app" archive "$commit" | tar -xf - -C "$work"
 # Copy dependencies, do not modify production node_modules.
 cp -a --reflink=auto "$app/node_modules" "$work/node_modules"
@@ -33,15 +50,20 @@ mkdir "$work/submissions"
 "$nodebin" -e 'process.stdout.write(require("crypto").randomBytes(32).toString("hex"))' >"$work/pdf-secret"
 chmod 600 "$work/pdf-secret"
 chown -R postgres:postgres "$work"
+fi
+echo "TEST DATABASE: $db"
+echo "ISOLATED CODE AND PDF: $work"
 cd "$work"
 origin=http://127.0.0.1:3107
 # Clean environment: no real .env.local, no production URL or production secret.
 envargs=(HOME=/var/lib/postgresql PATH=/usr/local/bin:/usr/bin:/bin PGHOST=/var/run/postgresql PGUSER=postgres PGDATABASE="$db" NEXT_TELEMETRY_DISABLED=1 NODE_OPTIONS=--max-old-space-size=1536 MARS_INTERNAL_ORIGIN="$origin" MARS_PDF_ORIGIN="$origin" MARS_SUBMISSIONS_DIR="$work/submissions" MARS_PDF_SECRET_FILE="$work/pdf-secret" MARS_CHROMIUM_PATH="$chromium")
+if [[ -z "$reuse" ]]; then
 echo "BUILDING TEST VERSION (may take a few minutes)..."
 if ! runuser -u postgres -- env -i "${envargs[@]}" nice -n 10 "$nodebin" node_modules/next/dist/bin/next build >"$work/build.log" 2>&1; then
   echo "TEST BUILD FAILED; last build lines (not a production error):"
   tail -n 18 "$work/build.log"
   exit 1
+fi
 fi
 echo "TEST_BUILD_OK"
 # Never start via PM2 or change the existing nginx configuration.
@@ -83,7 +105,7 @@ for i in $(seq 1 50); do
 done
 if [[ ! -s "$launch_dir/endpoint" ]]; then
   echo "ISOLATED_CHROMIUM_FAILED (not a production error):"
-  tail -n 20 "$launch_dir/chromium.log"
+  head -n 8 "$launch_dir/chromium.log"; tail -n 20 "$launch_dir/chromium.log"
   exit 1
 fi
 echo "ISOLATED_CHROMIUM_OK"
