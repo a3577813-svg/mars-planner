@@ -18,7 +18,8 @@ if(!/^mars_planner_periods_test_[0-9]{8}_[0-9]{6}$/.test(name||"")||
 const pool=new Pool({host:"/var/run/postgresql",user:"postgres",database:name,max:2});
 const old="2026-2027-s1",next="2026-2027-s2";
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-let browser,step="preflight";
+let browser,step="preflight",lastPage;
+function mark(label){step=label;console.log("CHECK: "+label)}
 async function query(q,p=[]){return (await pool.query(q,p)).rows}
 async function waitDb(fn,label,ms=12000){
  const until=Date.now()+ms;while(Date.now()<until){if(await fn())return;await sleep(250)}
@@ -28,6 +29,10 @@ const password=crypto.randomBytes(24).toString("base64url");
 async function login(account,expected,mobile=true){
  const context=await browser.createBrowserContext();
  const page=await context.newPage();
+ lastPage=page;
+ page.on("response",r=>{const u=new URL(r.url());if(u.origin===origin&&u.pathname.startsWith("/api/")&&r.status()>=400)console.log("HTTP "+r.status()+" "+r.request().method()+" "+u.pathname)});
+ page.on("pageerror",e=>console.log("BROWSER_PAGE_ERROR: "+(e.name||"Error")));
+ page.on("dialog",d=>{console.log("BROWSER_DIALOG: "+d.type());void d.dismiss().catch(()=>{})});
  page.setDefaultTimeout(25000);
  await page.setViewport(mobile?{width:390,height:844,isMobile:true,hasTouch:true}:{width:1366,height:900});
  await page.setRequestInterception(true);
@@ -36,57 +41,84 @@ async function login(account,expected,mobile=true){
   if(u.startsWith(origin+"/")||u.startsWith("data:")||u.startsWith("blob:"))void r.continue().catch(()=>{});
   else void r.abort().catch(()=>{});
  });
+ const label=step;
+ mark(label+" / login form");
  await page.goto(origin+"/",{waitUntil:"domcontentloaded"});
  await page.type("input[name=login]",account);
  await page.type("input[name=password]",password);
+ mark(label+" / submit login");
  await Promise.all([page.waitForNavigation({waitUntil:"domcontentloaded"}),page.click("button[type=submit]")]);
  assert.equal(new URL(page.url()).pathname,expected,"Native login did not reach expected cabinet");
+ mark(label+" / authenticated cabinet");
  await page.waitForFunction(()=>!!localStorage.getItem("mars-active-account"));
+ console.log("LOGIN_OK: "+expected);
  return {page,context};
 }
 async function goto(page,route){
  await page.goto(origin+route,{waitUntil:"domcontentloaded"});
 }
 async function archive(page,role,student){
+ mark(role+" archive / period list");
  await goto(page,"/archive?role="+role);
  await page.waitForFunction(()=>Array.from(document.querySelectorAll("select option")).some(x=>x.value==="2026-2027-s1"));
- await page.select("select",old);
+ // Do not dispatch a synthetic change for an already selected option. In
+ // particular, reselecting the same student clears the existing detail
+ // without changing the state value, so React would not fetch it again.
+ if(await page.$eval("select",el=>el.value)!==old)await page.select("select",old);
  if(student){
+  mark(role+" archive / student list");
   await page.waitForFunction(s=>Array.from(document.querySelectorAll("select")[1]?.options||[]).some(x=>x.value===s),{},student);
-  const selects=await page.$$("select");await selects[1].select(student);
+  const selects=await page.$$("select");
+  if(await selects[1].evaluate(el=>el.value)!==student)await selects[1].select(student);
  }
- await page.waitForFunction(()=>Array.from(document.querySelectorAll("a.pdf")).some(x=>x.textContent.includes("PDF")));
+ mark(role+" archive / selected PDF");
+ await page.waitForFunction((p,r,s)=>Array.from(document.querySelectorAll("a.pdf")).some(x=>{
+  const q=new URL(x.href).searchParams;
+  return x.textContent.includes("PDF")&&q.get("period")===p&&q.get("role")===r&&(!s||q.get("student")===s);
+ }),{},old,role,student||"");
+ mark(role+" archive / download PDF");
  const status=await page.evaluate(async()=>{const r=await fetch(document.querySelector("a.pdf").href);const reader=r.body?.getReader();const first=await reader?.read();await reader?.cancel();return {status:r.status,pdf:r.headers.get("content-type")?.includes("application/pdf"),first:first?.value?.length||0}});
  assert.ok(status.status===200&&status.pdf&&status.first>0,"Archive PDF is not downloadable");
 }
 async function saveSpread(page,audience){
+ mark("admin "+audience+" / spread settings");
  await goto(page,"/admin/spreads");
  if(audience==="senior"){
   await page.waitForFunction(()=>Array.from(document.querySelectorAll(".toolbar button")).some(b=>b.textContent.includes("8–11")));
   await page.evaluate(()=>Array.from(document.querySelectorAll(".toolbar button")).find(b=>b.textContent.includes("8–11")).click());
  }
  await page.waitForFunction((level,count)=>document.querySelector(".toolbar button.active")?.textContent.includes(level)&&document.querySelectorAll(".list article").length===count&&document.querySelector(".hero button")?.disabled===false&&!!document.querySelector(".list article input[type=checkbox]"),{},audience==="senior"?"8–11":"5–7",audience==="senior"?45:38);
+ mark("admin "+audience+" / toggle first spread");
  const closed=await page.$eval(".list article input[type=checkbox]",el=>!el.checked);
- if(closed)await page.click(".list article .toggle");
- await Promise.all([
-  page.waitForResponse(r=>r.url().endsWith("/api/spread-assignments")&&r.request().method()==="PUT"&&r.status()===200),
+ if(closed)await page.click(".list article .toggle span");
+ await page.waitForFunction(()=>document.querySelector(".list article input[type=checkbox]")?.checked===true);
+ mark("admin "+audience+" / save first spread");
+ const [response]=await Promise.all([
+  page.waitForResponse(r=>new URL(r.url()).pathname==="/api/spread-assignments"&&r.request().method()==="PUT"),
   page.click(".hero button")
  ]);
+ assert.equal(response.status(),200,"Spread settings API did not accept save");
  const result=await query("SELECT visible FROM spread_assignments WHERE period_id=$1 AND audience=$2 AND page_number=1",[next,audience]);
  assert.equal(result[0].visible,true,"Admin did not open spread");
+ console.log("BROWSER_OK: admin opened "+audience+" first spread");
 }
 async function answer(page,account,senior){
+ const label=senior?"senior":"middle";
+ mark(label+" / open spread");
  const route="/book?page=1&mode=student"+(senior?"&senior=1":"");
  await goto(page,route);
  assert.equal(new URL(page.url()).pathname,"/book","Opened spread is inaccessible");
+ mark(label+" / load field values");
  await page.waitForFunction(()=>document.documentElement.dataset.marsPlannerReady==="1");
  const field="mars-"+(senior?"senior-shared":"book")+"-p1-project-a";
  const marker="BROWSER CHECK "+(senior?"SENIOR":"MIDDLE")+" "+crypto.randomBytes(4).toString("hex");
+ mark(label+" / enter and save answer");
  await page.waitForSelector(".page textarea");
  await page.click(".page textarea");
  await page.keyboard.press("Control+a");
  await page.type(".page textarea",marker,{delay:5});
  await waitDb(async()=> (await query("SELECT value FROM planner_entries WHERE period_id=$1 AND student_id=$2 AND field_key=$3",[next,account.student_id,field]))[0]?.value===marker,"Text entered in browser was not saved");
+ mark(label+" / reload saved answer");
  await page.reload({waitUntil:"domcontentloaded"});
  await page.waitForFunction(v=>document.querySelector(".page textarea")?.value===v,{},marker);
  return marker;
@@ -128,8 +160,10 @@ async function digest(){
  console.log("BROWSER_OK: senior mobile login and original PDF archive");
  step="admin desktop";
  const a=await login(admin.login,"/admin",false);
+ mark("admin / academic periods settings");
  await goto(a.page,"/admin/periods");
  await a.page.waitForFunction(()=>document.body.textContent.includes("Переключение заблокировано"));
+ console.log("BROWSER_OK: administrative period transition locked");
  await archive(a.page,"admin",middle.student_id);
  await saveSpread(a.page,"middle");await saveSpread(a.page,"senior");
  await a.context.close();
@@ -161,5 +195,24 @@ async function digest(){
  assert.deepEqual(await digest(),prior,"Archived answers changed");
  console.log("BROWSER_OK: generated a second-semester PDF in isolated storage");
  console.log("BROWSER_SMOKE_PASS");
-})().catch(err=>{console.error("BROWSER_SMOKE_FAILED at "+step+": "+err.name+" "+String(err.message||"").split("\n")[0]);process.exitCode=1})
+})().catch(async err=>{
+ console.error("BROWSER_SMOKE_FAILED at "+step+": "+err.name+" "+String(err.message||"").split("\n")[0]);
+ // Report safe structural diagnostics only, never student names, answers,
+ // authentication tokens, passwords or screenshots of private records.
+ if(lastPage&&!lastPage.isClosed()){
+  try{
+   console.error("BROWSER_DIAGNOSTICS",JSON.stringify(await lastPage.evaluate(()=>({
+    path:location.pathname,hasAlert:!!document.querySelector('[role="alert"]'),
+    selects:Array.from(document.querySelectorAll("select")).map(el=>el.options.length),
+    pdfLinks:document.querySelectorAll("a.pdf").length,
+    spreadRows:document.querySelectorAll(".list article").length,
+    saveDisabled:document.querySelector(".hero button")?.disabled??null,
+    signedIn:!!localStorage.getItem("mars-active-account"),
+    loading:document.body.textContent.includes("Загружаем"),
+    periodSettings:!!document.querySelector(".periodAdmin")
+   }))));
+  }catch{}
+ }
+ process.exitCode=1;
+})
  .finally(async()=>{if(browser)browser.disconnect();await pool.end()});

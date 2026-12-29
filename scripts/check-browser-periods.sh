@@ -27,14 +27,17 @@ if [[ -n "$reuse" ]]; then
   [[ "$reuse" =~ ^/var/tmp/mars-browser-check\.[A-Za-z0-9]+$ && -d "$reuse" && "$(realpath "$reuse")" = "$reuse" && "$(stat -c '%U' "$reuse")" = postgres ]] || { echo "Invalid existing isolated build directory"; exit 1; }
   work="$reuse"
   [[ -s "$work/.next/BUILD_ID" && -s "$work/pdf-secret" && -d "$work/submissions" && -d "$work/node_modules" ]] || { echo "Existing isolated build is incomplete"; exit 1; }
-  # The latest fix changes only the test launcher. Reuse an identical app
-  # and runner from a completed isolated build, checking tracked file hashes.
+  # A newer smoke runner or launcher can reuse an identical completed
+  # application build after verifying tracked runtime source hashes.
   while IFS= read -r -d '' item; do
     meta="${item%%$'\t'*}"
     file="${item#*$'\t'}"
     sha="${meta##* }"
     [[ -f "$work/$file" && "$(git -C "$app" hash-object --no-filters "$work/$file")" = "$sha" ]] || { echo "Existing isolated source mismatch: $file"; exit 1; }
-  done < <(git -C "$app" ls-tree -rz "$commit" -- app public middleware.ts package.json package-lock.json scripts/tests/browser-periods.cjs)
+  done < <(git -C "$app" ls-tree -rz "$commit" -- app public middleware.ts package.json package-lock.json)
+  # Install only the pinned test runner (no runtime rebuild required).
+  # Write as postgres, never as root in the postgres-owned source directory.
+  git -C "$app" show "$commit:scripts/tests/browser-periods.cjs" | runuser -u postgres -- tee "$work/scripts/tests/browser-periods.cjs" >/dev/null
   echo "EXISTING_TEST_BUILD_VERIFIED"
 else
 work="$(mktemp -d /var/tmp/mars-browser-check.XXXXXXXX)"
