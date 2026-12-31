@@ -145,7 +145,7 @@ export default function MiddleCabinet({view}:{view:"home"|"planner"}){
    </section>
    <section className="middle-panel middle-progress" aria-label="Твой прогресс">
     <h2>Твой прогресс</h2>
-    <div className="middle-ring" style={{background:`conic-gradient(#7048d4 0 ${model.percent}%,#ece9f7 ${model.percent}% 100%)`}}><div><strong>{model.percent}%</strong><small>{model.done} из {model.open.length}</small></div></div>
+    <div className="middle-ring" style={{background:`conic-gradient(#7048d4 0 ${model.percent}%,#ece9f7 ${model.percent}% 100%)`}}><div><strong>{model.open.length?model.percent+"%":"—"}</strong><small>{model.open.length?model.done+" из "+model.open.length:"Нет открытых"}</small></div></div>
     <div className="middle-legend"><div><i className="green"/>Заполнено<b>{model.done}</b></div><div><i className="orange"/>В работе<b>{model.inProgress}</b></div><div><i className="gray"/>Не начато<b>{model.empty}</b></div></div>
     <small className="middle-muted">По доступным сейчас разворотам</small>
    </section>
@@ -156,7 +156,7 @@ export default function MiddleCabinet({view}:{view:"home"|"planner"}){
   </section>
   <div className="middle-bottom">
    <section className="middle-panel" id="projects"><SectionHead title="Мои проекты" icon="◇"/><p className="middle-muted">Вернись к разделам, где собраны твои проектные идеи и планы.</p><ShortLinks items={model.open.filter(item=>[1,6,14,21,29,31].includes(item.n)).slice(0,3)} empty="Проектные развороты пока закрыты."/></section>
-   <section className="middle-panel" id="materials"><SectionHead title="Мои материалы" icon="▱"/><p className="middle-material-count"><strong>{data.attachments.filter(item=>item.has_image).length}</strong> фото и рисунков в планёрке</p><ShortLinks items={model.visible.filter(item=>[28,30,36].includes(item.n))} empty="Развороты для заметок пока закрыты."/></section>
+   <section className="middle-panel" id="materials"><SectionHead title="Мои материалы" icon="▱"/><p className="middle-material-count"><strong>{data.attachments.filter(item=>item.has_image).length}</strong> · Фото и рисунки в планёрке</p><ShortLinks items={model.visible.filter(item=>[28,30,36].includes(item.n))} empty="Развороты для заметок пока закрыты."/></section>
    <section className="middle-panel" id="calendar"><SectionHead title="Ближайшие события" icon="▣"/>
     {calendarEvents.length?<div className="middle-events">{calendarEvents.map((event,i)=><div key={event.id||i}><span>{event.icon||"📅"}</span><div><b>{event.title}</b><small>{eventDate(event)}{event.start<=today&&(event.end||event.start)>=today?" · Сейчас":""}</small></div></div>)}</div>:<p className="middle-muted">Пока нет запланированных событий.</p>}
     {!!data.events.length&&<button className="middle-text-button" type="button" onClick={()=>setShowCalendar(v=>!v)}>{showCalendar?"Свернуть календарь":"Весь календарь →"}</button>}
