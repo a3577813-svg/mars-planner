@@ -93,9 +93,18 @@ a.middle-spread:hover{transform:translateY(-2px);border-color:#bba9e8;box-shadow
 @media(min-width:781px) and (max-width:1200px){.middle-grid.preview{grid-template-columns:repeat(3,minmax(0,1fr))}.middle-bottom{grid-template-columns:1fr 1fr}.middle-bottom #calendar{grid-column:1/-1}.middle-hero-content{max-width:85%}}
 @media(max-width:1050px){.middle-top{grid-template-columns:minmax(0,1fr) 225px}.middle-grid.all{grid-template-columns:repeat(3,minmax(0,1fr))}.middle-hero-content{padding:25px}.middle-hero h1{font-size:32px}}
 @media(max-width:780px){
- .middle-cabinet-layout .cabinetSidebar{display:flex;overflow:hidden;gap:0;position:relative;width:100%;padding:12px 14px}
- .middle-cabinet-layout .cabinetNav{width:100%;min-width:0;overflow-x:auto;overflow-y:hidden;padding-bottom:4px}
- .middle-cabinet-layout .cabinetNav a{min-height:42px;flex-shrink:0}
+ .middle-cabinet-layout .cabinetSidebar{display:flex;overflow:hidden;gap:0;position:relative;width:100%;height:auto;padding:12px 14px}
+ .middle-cabinet-layout .cabinetCosmos{display:none}
+ .middle-cabinet-layout .cabinetBrand{height:auto;align-items:center;padding:0 4px;gap:9px}
+ .middle-cabinet-layout .cabinetLogo{width:42px;height:42px;border-radius:11px}
+ .middle-cabinet-layout .cabinetLogo img{width:38px;height:34px}
+ .middle-cabinet-layout .cabinetBrandText{padding:0}
+ .middle-cabinet-layout .cabinetBrandText b{font-size:23px}
+ .middle-cabinet-layout .cabinetBrandText small{font-size:8px;line-height:1.25}
+ .middle-cabinet-layout .cabinetNav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;width:100%;min-width:0;overflow:visible;margin-top:10px;padding-bottom:0}
+ .middle-cabinet-layout .cabinetNav a{min-width:0;min-height:44px;gap:6px;padding:7px;white-space:normal;line-height:1.2;font-size:12px;border-radius:9px;overflow-wrap:normal}
+ .middle-cabinet-layout .cabinetNavIcon{flex:0 0 16px;width:16px;font-size:16px}
+ .middle-cabinet-layout .cabinetNav a.active{box-shadow:none}
  .middle-cabinet-layout .cabinetTopbar{min-height:auto;height:auto;gap:9px;flex-wrap:wrap;padding:12px 16px}
  .middle-cabinet-layout .cabinetGreeting{flex:1}
  .middle-cabinet-layout .cabinetUser{gap:7px}
@@ -128,3 +137,5 @@ a.middle-spread:hover{transform:translateY(-2px);border-color:#bba9e8;box-shadow
  .middle-next a{justify-self:start}
  .middle-page-heading h1{font-size:28px}
 }
+
+@media(max-width:480px){.middle-cabinet-layout .cabinetNav{grid-template-columns:repeat(2,minmax(0,1fr))}}
