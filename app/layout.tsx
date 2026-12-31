@@ -8,7 +8,6 @@ import PlannerAttachmentEnhancer from "./components/PlannerAttachmentEnhancer";
 import SeniorFinalSpreadEnhancer from "./components/SeniorFinalSpreadEnhancer";
 import SeniorSpreadCountEnhancer from "./components/SeniorSpreadCountEnhancer";
 import PlannerSaveStatus from "./components/PlannerSaveStatus";
-import PlannerDesktopEnhancer from "./components/PlannerDesktopEnhancer";
 import DashboardProgressEnhancer from "./components/DashboardProgressEnhancer";
 import DashboardLiveHeader from "./components/DashboardLiveHeader";
 import DashboardCalendar from "./components/DashboardCalendar";
@@ -47,7 +46,6 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         <SeniorSpreadCountEnhancer />
         <SeniorFinalSpreadEnhancer />
         <PlannerSaveStatus />
-        <PlannerDesktopEnhancer />
         <DashboardProgressEnhancer />
         <DashboardLiveHeader />
         <DashboardCalendar />
