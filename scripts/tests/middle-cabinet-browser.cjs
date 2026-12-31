@@ -57,6 +57,16 @@ async function dimensions(width,height){
  const d=await page.evaluate(()=>({w:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth,strip:document.querySelector(".mars-period-strip")?.getBoundingClientRect().height||0,hero:document.querySelector(".middle-hero")?.getBoundingClientRect().width||0}));
  assert.ok(d.scroll<=d.w+2,"Horizontal page overflow at "+width+": "+JSON.stringify(d));
  assert.ok(d.strip>0&&d.strip<90,"Period strip not compact");
+ if(width<=780){
+  const n=await page.evaluate(()=>{
+   const nav=document.querySelector(".cabinetNav"),side=document.querySelector(".cabinetSidebar"),cosmos=document.querySelector(".cabinetCosmos");
+   const r=nav.getBoundingClientRect(),links=[...nav.querySelectorAll("a")];
+   return {count:links.length,visible:links.every(a=>{const b=a.getBoundingClientRect();return b.left>=r.left-1&&b.right<=r.right+1&&b.top>=r.top-1&&b.bottom<=r.bottom+1&&b.height>=43&&a.scrollWidth<=a.clientWidth+1;}),sidebarHeight:side.getBoundingClientRect().height,cosmosHidden:getComputedStyle(cosmos).display==="none",noScroll:nav.scrollWidth<=nav.clientWidth+1};
+  });
+  assert.equal(n.count,6,"Expected all six mobile navigation items");
+  assert.ok(n.visible&&n.cosmosHidden&&n.noScroll&&n.sidebarHeight<=235,"Mobile menu is not fully visible and compact: "+JSON.stringify(n));
+  console.log("MIDDLE_MOBILE_MENU_PASS",width,Math.round(n.sidebarHeight),"px");
+ }
  console.log("MIDDLE_LAYOUT_OK",width,height);
 }
 async function screenshot(file){
